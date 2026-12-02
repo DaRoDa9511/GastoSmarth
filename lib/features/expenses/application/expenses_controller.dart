@@ -1,0 +1,83 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../auth/application/auth_controller.dart';
+import '../data/expense.dart';
+import '../data/expense_repository.dart';
+
+final expenseRepositoryProvider = Provider<ExpenseRepository>(
+  (ref) => MockExpenseRepository(),
+);
+
+/// Todos los gastos del usuario, del más reciente al más antiguo.
+final expensesControllerProvider =
+    AsyncNotifierProvider<ExpensesController, List<Expense>>(
+  ExpensesController.new,
+);
+
+class ExpensesController extends AsyncNotifier<List<Expense>> {
+  ExpenseRepository get _repo => ref.read(expenseRepositoryProvider);
+
+  @override
+  Future<List<Expense>> build() async {
+    final user = ref.watch(authControllerProvider).value;
+    if (user == null) return const [];
+    return _repo.fetchAll();
+  }
+
+  List<Expense> get _current => state.value ?? const [];
+
+  Future<void> add(Expense expense) async {
+    final created = await _repo.create(expense);
+    state = AsyncData(_sorted([created, ..._current]));
+  }
+
+  Future<void> edit(Expense expense) async {
+    final updated = await _repo.update(expense);
+    state = AsyncData(
+      _sorted([for (final e in _current) e.id == updated.id ? updated : e]),
+    );
+  }
+
+  /// Elimina y devuelve el gasto (para poder deshacer).
+  Future<Expense?> remove(String id) async {
+    final removed = _current.where((e) => e.id == id).firstOrNull;
+    state = AsyncData([for (final e in _current) if (e.id != id) e]);
+    await _repo.delete(id);
+    return removed;
+  }
+
+  Future<void> restore(Expense expense) => add(expense);
+
+  List<Expense> _sorted(List<Expense> list) =>
+      list..sort((a, b) => b.spentAt.compareTo(a.spentAt));
+}
+
+/// Mes seleccionado en el panel y en la lista de gastos.
+final selectedMonthProvider =
+    NotifierProvider<SelectedMonth, DateTime>(SelectedMonth.new);
+
+class SelectedMonth extends Notifier<DateTime> {
+  @override
+  DateTime build() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month);
+  }
+
+  void set(DateTime month) => state = DateTime(month.year, month.month);
+}
+
+/// Gastos del mes seleccionado.
+final monthExpensesProvider = Provider<List<Expense>>((ref) {
+  final month = ref.watch(selectedMonthProvider);
+  final all = ref.watch(expensesControllerProvider).value ?? const [];
+  return [
+    for (final e in all)
+      if (e.spentAt.year == month.year && e.spentAt.month == month.month) e,
+  ];
+});
+
+/// Busca un gasto por id.
+final expenseByIdProvider = Provider.family<Expense?, String>((ref, id) {
+  final all = ref.watch(expensesControllerProvider).value ?? const [];
+  return all.where((e) => e.id == id).firstOrNull;
+});
