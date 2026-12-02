@@ -40,6 +40,8 @@ flutter run --dart-define=SUPABASE_URL=https://xxxx.supabase.co --dart-define=SU
 flutter analyze
 flutter test
 ```
+## Tablero Trello
+https://trello.com/b/agXV1ukW/gastosmart
 
 ## Autores
 
