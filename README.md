@@ -43,5 +43,5 @@ flutter test
 
 ## Autores
 
-- Integrante 1 — _nombre_ — [LinkedIn](#)
-- Integrante 2 — _nombre_ — [LinkedIn](#)
+- Integrante 1 — Danilo Romero Daza
+- Integrante 2 — Roberto Carlos Choquecallata Paco
