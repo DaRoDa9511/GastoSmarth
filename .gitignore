@@ -51,3 +51,6 @@ app.*.map.json
 .env
 *.env
 supabase/.temp/
+
+# Credenciales locales de Supabase (copia de env.example.json)
+env.json
