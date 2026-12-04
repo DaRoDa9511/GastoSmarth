@@ -19,19 +19,29 @@ Flutter · Riverpod · go_router · Supabase (PostgreSQL, Auth, Storage, Edge Fu
 
 ## Estado actual
 
-La interfaz está completa y funciona con **datos de ejemplo en memoria**. La conexión a Supabase y a la IA real es la siguiente fase (ver [PLAN.md](PLAN.md)).
+La interfaz está completa. El **inicio de sesión, los gastos y las categorías** ya funcionan con Supabase cuando la app se ejecuta con credenciales; sin ellas usa **datos de ejemplo en memoria**. Faltan la IA real (escaneo y asistente). Ver [PLAN.md](PLAN.md).
+
+## Base de datos
+
+El esquema completo (tablas, reglas RLS, trigger de registro y bucket de recibos) está en [`supabase/schema.sql`](supabase/schema.sql). Para un proyecto nuevo: Supabase → SQL Editor → New query → pegar el archivo → Run.
 
 ## Cómo correrla
+
+Con datos de ejemplo (sin backend):
 
 ```bash
 flutter pub get
 flutter run
 ```
 
-Cuando exista el backend:
+Con Supabase:
+
+1. Copia `env.example.json` como `env.json` (este archivo no se sube a GitHub).
+2. Pon la **Project URL** y la **publishable key** (Supabase → Project Settings → API Keys).
+3. Ejecuta:
 
 ```bash
-flutter run --dart-define=SUPABASE_URL=https://xxxx.supabase.co --dart-define=SUPABASE_ANON_KEY=xxxx
+flutter run --dart-define-from-file=env.json
 ```
 
 ## Pruebas

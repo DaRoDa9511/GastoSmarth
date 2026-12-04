@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/env.dart';
 import '../data/auth_repository.dart';
+import '../data/supabase_auth_repository.dart';
 import '../data/user_profile.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => MockAuthRepository(),
+  (ref) => Env.useMockData ? MockAuthRepository() : SupabaseAuthRepository(),
 );
 
 /// Usuario actual (`null` = sesión cerrada).
@@ -21,8 +23,9 @@ class AuthController extends AsyncNotifier<UserProfile?> {
   Future<String?> signIn(String email, String password) =>
       _run(() => _repo.signIn(email: email, password: password));
 
-  Future<String?> signUp(String name, String email, String password) =>
-      _run(() => _repo.signUp(fullName: name, email: email, password: password));
+  Future<String?> signUp(String name, String email, String password) => _run(
+    () => _repo.signUp(fullName: name, email: email, password: password),
+  );
 
   Future<void> signOut() async {
     await _repo.signOut();

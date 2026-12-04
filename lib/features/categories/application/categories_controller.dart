@@ -1,18 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/config/env.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/category.dart';
 import '../data/category_repository.dart';
+import '../data/supabase_category_repository.dart';
 
 final categoryRepositoryProvider = Provider<CategoryRepository>(
-  (ref) => MockCategoryRepository(),
+  (ref) =>
+      Env.useMockData ? MockCategoryRepository() : SupabaseCategoryRepository(),
 );
 
 final categoriesControllerProvider =
     AsyncNotifierProvider<CategoriesController, List<Category>>(
-  CategoriesController.new,
-);
+      CategoriesController.new,
+    );
 
 class CategoriesController extends AsyncNotifier<List<Category>> {
   CategoryRepository get _repo => ref.read(categoryRepositoryProvider);

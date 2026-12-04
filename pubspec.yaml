@@ -43,6 +43,7 @@ dependencies:
   image_picker: ^1.2.4
   uuid: ^4.6.0
   lucide_icons_flutter: ^4.0.5
+  supabase_flutter: ^2.18.3
 dev_dependencies:
   flutter_test:
     sdk: flutter

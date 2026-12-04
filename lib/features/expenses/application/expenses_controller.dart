@@ -1,18 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/env.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/expense.dart';
 import '../data/expense_repository.dart';
+import '../data/supabase_expense_repository.dart';
 
 final expenseRepositoryProvider = Provider<ExpenseRepository>(
-  (ref) => MockExpenseRepository(),
+  (ref) =>
+      Env.useMockData ? MockExpenseRepository() : SupabaseExpenseRepository(),
 );
 
 /// Todos los gastos del usuario, del más reciente al más antiguo.
 final expensesControllerProvider =
     AsyncNotifierProvider<ExpensesController, List<Expense>>(
-  ExpensesController.new,
-);
+      ExpensesController.new,
+    );
 
 class ExpensesController extends AsyncNotifier<List<Expense>> {
   ExpenseRepository get _repo => ref.read(expenseRepositoryProvider);
@@ -41,7 +44,10 @@ class ExpensesController extends AsyncNotifier<List<Expense>> {
   /// Elimina y devuelve el gasto (para poder deshacer).
   Future<Expense?> remove(String id) async {
     final removed = _current.where((e) => e.id == id).firstOrNull;
-    state = AsyncData([for (final e in _current) if (e.id != id) e]);
+    state = AsyncData([
+      for (final e in _current)
+        if (e.id != id) e,
+    ]);
     await _repo.delete(id);
     return removed;
   }
@@ -53,8 +59,9 @@ class ExpensesController extends AsyncNotifier<List<Expense>> {
 }
 
 /// Mes seleccionado en el panel y en la lista de gastos.
-final selectedMonthProvider =
-    NotifierProvider<SelectedMonth, DateTime>(SelectedMonth.new);
+final selectedMonthProvider = NotifierProvider<SelectedMonth, DateTime>(
+  SelectedMonth.new,
+);
 
 class SelectedMonth extends Notifier<DateTime> {
   @override
