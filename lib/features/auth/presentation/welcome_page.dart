@@ -6,6 +6,8 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/logo_mark.dart';
 import '../../../shared/widgets/receipt.dart';
 
+import 'package:gastosmart/core/l10n/strings.dart';
+
 /// Bienvenida: presenta la idea de la app con una pila de recibos.
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key});
@@ -14,53 +16,65 @@ class WelcomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Pantalla alta: los recibos llenan el espacio libre.
+            // Pantalla baja (horizontal, ventanas pequeñas): todo se desplaza
+            // y los recibos se muestran a un tamaño fijo, sin desbordarse.
+            final tall = constraints.maxHeight >= 600;
+            final content = _content(context, tall: tall);
+            const padding = EdgeInsets.fromLTRB(24, 16, 24, 24);
+            if (tall) return Padding(padding: padding, child: content);
+            return SingleChildScrollView(padding: padding, child: content);
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, {required bool tall}) {
+    const stack = Center(
+      child: FittedBox(fit: BoxFit.scaleDown, child: _ReceiptStack()),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Wordmark(size: 26),
+        if (tall)
+          const Expanded(child: stack)
+        else
+          const SizedBox(height: 180, child: stack),
+        Text.rich(
+          TextSpan(
+            style: AppTypography.display(size: 40),
             children: [
-              const Wordmark(size: 26),
-              const Expanded(child: Center(child: _ReceiptStack())),
-              Text.rich(
-                TextSpan(
-                  style: AppTypography.display(size: 40),
-                  children: [
-                    const TextSpan(text: 'Tus gastos,\n'),
-                    TextSpan(
-                      text: 'sin libreta.',
-                      style: AppTypography.display(
-                        size: 40,
-                        color: AppColors.tomato,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Toma una foto del recibo y listo. GastoSmart lo lee, '
-                'lo organiza y te dice en qué se te va la plata.',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyLarge
-                    ?.copyWith(color: AppColors.inkSoft, height: 1.45),
-              ),
-              const SizedBox(height: 28),
-              FilledButton(
-                onPressed: () => context.push('/register'),
-                child: const Text('Crear mi cuenta'),
-              ),
-              const SizedBox(height: 10),
-              Center(
-                child: TextButton(
-                  onPressed: () => context.push('/login'),
-                  child: const Text('Ya tengo cuenta'),
-                ),
+              TextSpan(text: S.of(context).welcomeTitle1),
+              TextSpan(
+                text: S.of(context).welcomeTitle2,
+                style: AppTypography.display(size: 40, color: AppColors.tomato),
               ),
             ],
           ),
         ),
-      ),
+        const SizedBox(height: 12),
+        Text(
+          S.of(context).welcomeBody,
+          style: Theme.of(context).textTheme.bodyLarge
+              ?.copyWith(color: AppColors.inkSoft, height: 1.45),
+        ),
+        const SizedBox(height: 28),
+        FilledButton(
+          onPressed: () => context.push('/register'),
+          child: Text(S.of(context).createMyAccount),
+        ),
+        const SizedBox(height: 10),
+        Center(
+          child: TextButton(
+            onPressed: () => context.push('/login'),
+            child: Text(S.of(context).haveAccount),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -128,14 +142,14 @@ class _MiniReceipt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget bar(double w) => Container(
-          width: w,
-          height: 6,
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.line,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        );
+      width: w,
+      height: 6,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.line,
+        borderRadius: BorderRadius.circular(3),
+      ),
+    );
 
     return SizedBox(
       width: 168,
@@ -158,7 +172,7 @@ class _MiniReceipt extends StatelessWidget {
                 const DashedDivider(height: 18),
                 Row(
                   children: [
-                    Text('TOTAL', style: AppTypography.label()),
+                    Text(S.of(context).total, style: AppTypography.label()),
                     const Spacer(),
                     Text(total, style: AppTypography.money(size: 14)),
                   ],
@@ -166,10 +180,10 @@ class _MiniReceipt extends StatelessWidget {
               ],
             ),
             if (stamp)
-              const Positioned(
+              Positioned(
                 right: -6,
                 top: 18,
-                child: InkStamp(text: 'Leído', angle: 0.18),
+                child: InkStamp(text: S.of(context).stampRead, angle: 0.18),
               ),
           ],
         ),

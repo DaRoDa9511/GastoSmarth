@@ -10,6 +10,7 @@ import 'core/config/env.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('es');
+  await initializeDateFormatting('en');
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(

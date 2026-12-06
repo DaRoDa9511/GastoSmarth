@@ -5,6 +5,8 @@ import 'package:gastosmart/core/theme/app_icons.dart';
 
 import '../theme/app_colors.dart';
 
+import 'package:gastosmart/core/l10n/strings.dart';
+
 /// Espacio inferior que deben dejar las pantallas para no quedar bajo la barra.
 const kNavClearance = 112.0;
 
@@ -67,11 +69,31 @@ class _NavBar extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    _item(0, AppIcons.house, AppIcons.houseBold, 'Inicio'),
-                    _item(1, AppIcons.receipt, AppIcons.receiptBold, 'Gastos'),
+                    _item(
+                      0,
+                      AppIcons.house,
+                      AppIcons.houseBold,
+                      S.of(context).navHome,
+                    ),
+                    _item(
+                      1,
+                      AppIcons.receipt,
+                      AppIcons.receiptBold,
+                      S.of(context).navExpenses,
+                    ),
                     const SizedBox(width: 76),
-                    _item(2, AppIcons.sparkle, AppIcons.sparkleBold, 'Asistente'),
-                    _item(3, AppIcons.user, AppIcons.userBold, 'Perfil'),
+                    _item(
+                      2,
+                      AppIcons.sparkle,
+                      AppIcons.sparkleBold,
+                      S.of(context).navAssistant,
+                    ),
+                    _item(
+                      3,
+                      AppIcons.user,
+                      AppIcons.userBold,
+                      S.of(context).navProfile,
+                    ),
                   ],
                 ),
               ),
@@ -130,7 +152,7 @@ class _ScanButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Escanear recibo',
+      label: S.of(context).scanReceipt,
       child: GestureDetector(
         onTap: () {
           HapticFeedback.mediumImpact();
@@ -151,11 +173,7 @@ class _ScanButton extends StatelessWidget {
               ),
             ],
           ),
-          child: const Icon(
-            AppIcons.scanBold,
-            color: AppColors.card,
-            size: 26,
-          ),
+          child: const Icon(AppIcons.scanBold, color: AppColors.card, size: 26),
         ),
       ),
     );

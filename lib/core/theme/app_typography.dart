@@ -29,14 +29,13 @@ abstract final class AppTypography {
     double size = 16,
     Color color = AppColors.ink,
     FontWeight weight = FontWeight.w600,
-  }) =>
-      GoogleFonts.ibmPlexMono(
-        fontSize: size,
-        fontWeight: weight,
-        letterSpacing: -0.4,
-        color: color,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      );
+  }) => GoogleFonts.ibmPlexMono(
+    fontSize: size,
+    fontWeight: weight,
+    letterSpacing: -0.4,
+    color: color,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
 
   /// Etiquetas pequeñas en mayúsculas, estilo encabezado de recibo.
   static TextStyle label({Color color = AppColors.inkSoft}) =>

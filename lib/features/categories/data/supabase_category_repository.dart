@@ -1,3 +1,4 @@
+import '../../../core/supabase/db_tables.dart';
 import '../../../core/supabase/supabase_client.dart';
 import 'category.dart';
 import 'category_repository.dart';
@@ -6,7 +7,7 @@ import 'category_repository.dart';
 ///
 /// Las 7 por defecto las crea la base de datos al registrarse el usuario.
 class SupabaseCategoryRepository implements CategoryRepository {
-  static const _table = 'categories';
+  static const _table = Db.categories;
 
   @override
   Future<List<Category>> fetchAll() async {

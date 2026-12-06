@@ -20,13 +20,11 @@ class LogoMark extends StatelessWidget {
         children: [
           Positioned.fill(
             child: ClipPath(
-              clipper: ZigzagClipper(
-                tooth: size / 5,
-                depth: size / 12,
-              ),
+              clipper: ZigzagClipper(tooth: size / 5, depth: size / 12),
               child: ClipRRect(
-                borderRadius:
-                    BorderRadius.vertical(top: Radius.circular(size * 0.22)),
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(size * 0.22),
+                ),
                 child: const ColoredBox(color: AppColors.ink),
               ),
             ),
@@ -71,6 +69,16 @@ class Wordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // FittedBox: si el espacio es muy angosto, el logo se reduce en vez de
+    // desbordarse.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: _row(),
+    );
+  }
+
+  Widget _row() {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -79,7 +87,10 @@ class Wordmark extends StatelessWidget {
         Text.rich(
           TextSpan(
             children: [
-              TextSpan(text: 'Gasto', style: AppTypography.title(size: size * 0.8)),
+              TextSpan(
+                text: 'Gasto',
+                style: AppTypography.title(size: size * 0.8),
+              ),
               TextSpan(
                 text: 'Smart',
                 style: AppTypography.title(

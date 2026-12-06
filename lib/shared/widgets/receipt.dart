@@ -131,9 +131,7 @@ class DashedDivider extends StatelessWidget {
     return SizedBox(
       height: height,
       width: double.infinity,
-      child: CustomPaint(
-        painter: _DashPainter(color, dash, gap, thickness),
-      ),
+      child: CustomPaint(painter: _DashPainter(color, dash, gap, thickness)),
     );
   }
 }
@@ -194,10 +192,8 @@ class InkStamp extends StatelessWidget {
         ),
         child: Text(
           text.toUpperCase(),
-          style: AppTypography.label(color: color).copyWith(
-            fontWeight: FontWeight.w700,
-            fontSize: 10,
-          ),
+          style: AppTypography.label(color: color)
+              .copyWith(fontWeight: FontWeight.w700, fontSize: 10),
         ),
       ),
     );

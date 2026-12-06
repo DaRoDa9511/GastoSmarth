@@ -6,6 +6,8 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../application/insights.dart';
 
+import 'package:gastosmart/core/l10n/strings.dart';
+
 /// Dona por categoría + leyenda con porcentaje y monto.
 class CategoryDonut extends StatefulWidget {
   const CategoryDonut({super.key, required this.items, required this.currency});
@@ -75,7 +77,7 @@ class _CategoryDonutState extends State<CategoryDonut> {
                   SizedBox(
                     width: 100,
                     child: Text(
-                      focus.category?.name ?? 'Sin categoría',
+                      focus.category?.label ?? S.of(context).noCategory,
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -107,11 +109,12 @@ class _CategoryDonutState extends State<CategoryDonut> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      items[i].category?.name ?? 'Sin categoría',
+                      items[i].category?.label ?? S.of(context).noCategory,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight:
-                                i == _touched ? FontWeight.w700 : FontWeight.w400,
-                          ),
+                        fontWeight: i == _touched
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                      ),
                     ),
                   ),
                   SizedBox(

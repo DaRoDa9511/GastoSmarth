@@ -12,6 +12,10 @@ abstract final class AppIcons {
   static const user = LucideIcons.user;
   static const userCircle = LucideIcons.circleUser;
   static const arrowCounterClockwise = LucideIcons.rotateCcw;
+  static const download = LucideIcons.download;
+  static const language = LucideIcons.languages;
+  static const filePdf = LucideIcons.fileText;
+  static const fileSheet = LucideIcons.fileSpreadsheet;
   static const envelopeSimple = LucideIcons.mail;
   static const lockSimple = LucideIcons.lock;
   static const eye = LucideIcons.eye;

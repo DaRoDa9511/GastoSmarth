@@ -27,9 +27,9 @@ abstract final class Insights {
       list.fold(0, (sum, e) => sum + e.amount);
 
   static List<Expense> inMonth(Iterable<Expense> list, DateTime month) => [
-        for (final e in list)
-          if (e.spentAt.year == month.year && e.spentAt.month == month.month) e,
-      ];
+    for (final e in list)
+      if (e.spentAt.year == month.year && e.spentAt.month == month.month) e,
+  ];
 
   static List<CategoryTotal> byCategory(
     List<Expense> list,
@@ -59,14 +59,13 @@ abstract final class Insights {
     List<Expense> list,
     DateTime end, {
     int count = 6,
-  }) =>
-      [
-        for (var i = count - 1; i >= 0; i--)
-          () {
-            final m = DateTime(end.year, end.month - i);
-            return MonthTotal(m, total(inMonth(list, m)));
-          }(),
-      ];
+  }) => [
+    for (var i = count - 1; i >= 0; i--)
+      () {
+        final m = DateTime(end.year, end.month - i);
+        return MonthTotal(m, total(inMonth(list, m)));
+      }(),
+  ];
 
   /// Variación porcentual respecto al mes anterior (null si no hay base).
   ///
@@ -90,7 +89,11 @@ abstract final class Insights {
   }
 
   /// Promedio diario del mes (si es el mes actual, hasta hoy).
-  static double dailyAverage(List<Expense> list, DateTime month, {DateTime? now}) {
+  static double dailyAverage(
+    List<Expense> list,
+    DateTime month, {
+    DateTime? now,
+  }) {
     final today = now ?? DateTime.now();
     final isCurrent = today.year == month.year && today.month == month.month;
     final days = isCurrent

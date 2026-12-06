@@ -8,12 +8,16 @@ class UserProfile {
     required this.email,
     required this.fullName,
     this.currency = 'COP',
+    this.language,
   });
 
   final String id;
   final String email;
   final String fullName;
   final String currency;
+
+  /// Idioma elegido (`es` / `en`). null = el del teléfono.
+  final String? language;
 
   String get firstName => fullName.trim().split(RegExp(r'\s+')).first;
 
@@ -25,10 +29,15 @@ class UserProfile {
     return (first + last).toUpperCase();
   }
 
-  UserProfile copyWith({String? fullName, String? currency}) => UserProfile(
-        id: id,
-        email: email,
-        fullName: fullName ?? this.fullName,
-        currency: currency ?? this.currency,
-      );
+  UserProfile copyWith({
+    String? fullName,
+    String? currency,
+    String? language,
+  }) => UserProfile(
+    id: id,
+    email: email,
+    fullName: fullName ?? this.fullName,
+    currency: currency ?? this.currency,
+    language: language ?? this.language,
+  );
 }

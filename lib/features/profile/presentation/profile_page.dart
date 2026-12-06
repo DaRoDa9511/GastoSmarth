@@ -7,12 +7,16 @@ import '../../../core/config/env.dart';
 import '../../../core/router/app_shell.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/currencies.dart';
+import '../../../core/utils/errors.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/receipt.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/data/user_profile.dart';
 import '../../categories/application/categories_controller.dart';
 import '../../expenses/application/expenses_controller.dart';
+
+import 'package:gastosmart/core/l10n/strings.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -26,7 +30,7 @@ class ProfilePage extends ConsumerWidget {
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Tu nombre'),
+        title: Text(S.of(context).yourName),
         content: TextField(
           controller: ctrl,
           autofocus: true,
@@ -36,19 +40,79 @@ class ProfilePage extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
+            child: Text(S.of(context).cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, ctrl.text),
-            child: const Text('Guardar'),
+            child: Text(S.of(context).save),
           ),
         ],
       ),
     );
     if (name != null && name.trim().length >= 2) {
-      await ref
-          .read(authControllerProvider.notifier)
-          .updateProfile(user.copyWith(fullName: name.trim()));
+      try {
+        await ref
+            .read(authControllerProvider.notifier)
+            .updateProfile(user.copyWith(fullName: name.trim()));
+      } catch (err) {
+        if (context.mounted) showAppSnack(context, friendlyError(err));
+      }
+    }
+  }
+
+  Future<void> _pickLanguage(
+    BuildContext context,
+    WidgetRef ref,
+    UserProfile user,
+  ) async {
+    final current = ref.read(languageProvider);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Text(S.of(context).language, style: AppTypography.title(size: 20)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+              child: Text(
+                S.of(context).languageIntro,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: AppColors.inkSoft),
+              ),
+            ),
+            for (final code in S.supported)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                leading: SizedBox(
+                  width: 44,
+                  child: Text(
+                    code.toUpperCase(),
+                    style: AppTypography.money(size: 14),
+                  ),
+                ),
+                title: Text(S.of(context).languageName(code)),
+                trailing: code == current
+                    ? const Icon(AppIcons.checkBold, color: AppColors.tomato)
+                    : null,
+                onTap: () => Navigator.pop(context, code),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && picked != current) {
+      try {
+        await ref
+            .read(authControllerProvider.notifier)
+            .updateProfile(user.copyWith(language: picked));
+      } catch (err) {
+        if (context.mounted) showAppSnack(context, friendlyError(err));
+      }
     }
   }
 
@@ -57,38 +121,85 @@ class ProfilePage extends ConsumerWidget {
     WidgetRef ref,
     UserProfile user,
   ) async {
-    const options = {
-      'COP': 'Peso colombiano',
-      'USD': 'Dólar estadounidense',
-      'EUR': 'Euro',
-    };
     final picked = await showModalBottomSheet<String>(
       context: context,
+      // Por encima de la barra inferior de las pestañas.
+      useRootNavigator: true,
+      // La lista es larga: la hoja ocupa hasta el 80 % de la pantalla
+      // y se desplaza por dentro.
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Moneda', style: AppTypography.title(size: 20)),
-            const SizedBox(height: 8),
-            for (final e in options.entries)
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                title: Text(e.value),
-                leading: Text(e.key, style: AppTypography.money(size: 14)),
-                trailing: e.key == user.currency
-                    ? const Icon(AppIcons.checkBold, color: AppColors.tomato)
-                    : null,
-                onTap: () => Navigator.pop(context, e.key),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              Text(
+                S.of(context).currencyWord,
+                style: AppTypography.title(size: 20),
               ),
-            const SizedBox(height: 12),
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+                child: Text(
+                  S.of(context).currencyIntro,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: AppColors.inkSoft),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final c in Currencies.all)
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                        ),
+                        title: Text(
+                          S
+                              .of(context)
+                              .currencyLabel(c.code, c.name, c.country)
+                              .$1,
+                        ),
+                        subtitle: Text(
+                          '${S.of(context).currencyLabel(c.code, c.name, c.country).$2} · ${c.symbol}',
+                        ),
+                        leading: SizedBox(
+                          width: 44,
+                          child: Text(
+                            c.code,
+                            style: AppTypography.money(size: 14),
+                          ),
+                        ),
+                        trailing: c.code == user.currency
+                            ? const Icon(
+                                AppIcons.checkBold,
+                                color: AppColors.tomato,
+                              )
+                            : null,
+                        onTap: () => Navigator.pop(context, c.code),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
     if (picked != null && picked != user.currency) {
-      await ref
-          .read(authControllerProvider.notifier)
-          .updateProfile(user.copyWith(currency: picked));
+      try {
+        await ref
+            .read(authControllerProvider.notifier)
+            .updateProfile(user.copyWith(currency: picked));
+      } catch (err) {
+        if (context.mounted) showAppSnack(context, friendlyError(err));
+      }
     }
   }
 
@@ -96,17 +207,17 @@ class ProfilePage extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('¿Cerrar sesión?'),
-        content: const Text('Tus gastos quedan guardados en tu cuenta.'),
+        title: Text(S.of(context).signOutQ),
+        content: Text(S.of(context).signOutBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: Text(S.of(context).cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.tomato),
-            child: const Text('Cerrar sesión'),
+            child: Text(S.of(context).signOut),
           ),
         ],
       ),
@@ -118,7 +229,8 @@ class ProfilePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).value;
     final expenses = ref.watch(expensesControllerProvider).value ?? const [];
-    final categories = ref.watch(categoriesControllerProvider).value ?? const [];
+    final categories =
+        ref.watch(categoriesControllerProvider).value ?? const [];
     if (user == null) return const SizedBox.shrink();
 
     final scanned = expenses.where((e) => e.isScanned).length;
@@ -129,7 +241,7 @@ class ProfilePage extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, kNavClearance),
           children: [
-            Text('Perfil', style: AppTypography.display(size: 30)),
+            Text(S.of(context).profile, style: AppTypography.display(size: 30)),
             const SizedBox(height: 20),
             ReceiptCard(
               child: Column(
@@ -141,7 +253,10 @@ class ProfilePage extends ConsumerWidget {
                         backgroundColor: AppColors.tomato,
                         child: Text(
                           user.initials,
-                          style: AppTypography.title(size: 20, color: AppColors.card),
+                          style: AppTypography.title(
+                            size: 20,
+                            color: AppColors.card,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -149,7 +264,10 @@ class ProfilePage extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(user.fullName, style: AppTypography.title(size: 20)),
+                            Text(
+                              user.fullName,
+                              style: AppTypography.title(size: 20),
+                            ),
                             const SizedBox(height: 2),
                             Text(
                               user.email,
@@ -163,57 +281,73 @@ class ProfilePage extends ConsumerWidget {
                   const DashedDivider(height: 32),
                   Row(
                     children: [
-                      _Stat(label: 'Gastos', value: '${expenses.length}'),
-                      _Stat(label: 'Escaneados', value: '$scanned'),
-                      _Stat(label: 'Categorías', value: '${categories.length}'),
+                      _Stat(
+                        label: S.of(context).expensesWord,
+                        value: '${expenses.length}',
+                      ),
+                      _Stat(label: S.of(context).scanned, value: '$scanned'),
+                      _Stat(
+                        label: S.of(context).categories,
+                        value: '${categories.length}',
+                      ),
                     ],
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 28),
-            const FieldLabel('Cuenta'),
+            FieldLabel(S.of(context).account),
             _Group(
               children: [
                 _Item(
                   icon: AppIcons.userCircle,
-                  title: 'Nombre',
+                  title: S.of(context).name,
                   value: user.fullName,
                   onTap: () => _editName(context, ref, user),
                 ),
                 _Item(
                   icon: AppIcons.coins,
-                  title: 'Moneda',
+                  title: S.of(context).currencyWord,
                   value: user.currency,
                   onTap: () => _pickCurrency(context, ref, user),
+                ),
+                _Item(
+                  icon: AppIcons.language,
+                  title: S.of(context).language,
+                  value: S
+                      .of(context)
+                      .languageName(ref.watch(languageProvider)),
+                  onTap: () => _pickLanguage(context, ref, user),
                 ),
               ],
             ),
             const SizedBox(height: 22),
-            const FieldLabel('Organización'),
+            FieldLabel(S.of(context).organization),
             _Group(
               children: [
                 _Item(
                   icon: AppIcons.squaresFour,
-                  title: 'Categorías',
+                  title: S.of(context).categories,
                   value: '${categories.length}',
                   onTap: () => context.push('/categories'),
                 ),
               ],
             ),
             const SizedBox(height: 22),
-            const FieldLabel('Acerca de'),
+            FieldLabel(S.of(context).about),
             _Group(
               children: [
-                const _Item(
+                _Item(
                   icon: AppIcons.info,
-                  title: 'Versión',
+                  title: S.of(context).version,
                   value: '1.0.0 · MVP',
                 ),
                 _Item(
                   icon: AppIcons.database,
-                  title: 'Datos',
-                  value: Env.useMockData ? 'De ejemplo' : 'Supabase',
+                  title: S.of(context).data,
+                  value: Env.useMockData
+                      ? S.of(context).sampleData
+                      : 'Supabase',
                 ),
               ],
             ),
@@ -225,7 +359,7 @@ class ProfilePage extends ConsumerWidget {
                 side: const BorderSide(color: AppColors.tomato),
               ),
               icon: const Icon(AppIcons.signOutBold, size: 18),
-              label: const Text('Cerrar sesión'),
+              label: Text(S.of(context).signOut),
             ),
           ],
         ),
@@ -242,14 +376,14 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Column(
-          children: [
-            Text(value, style: AppTypography.money(size: 20)),
-            const SizedBox(height: 2),
-            Text(label.toUpperCase(), style: AppTypography.label()),
-          ],
-        ),
-      );
+    child: Column(
+      children: [
+        Text(value, style: AppTypography.money(size: 20)),
+        const SizedBox(height: 2),
+        Text(label.toUpperCase(), style: AppTypography.label()),
+      ],
+    ),
+  );
 }
 
 class _Group extends StatelessWidget {
@@ -259,21 +393,21 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: AppColors.card,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: AppColors.line.withValues(alpha: 0.7)),
-        ),
-        child: Column(
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const Divider(indent: 56),
-              children[i],
-            ],
-          ],
-        ),
-      );
+    color: AppColors.card,
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: BorderSide(color: AppColors.line.withValues(alpha: 0.7)),
+    ),
+    child: Column(
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const Divider(indent: 56),
+          children[i],
+        ],
+      ],
+    ),
+  );
 }
 
 class _Item extends StatelessWidget {
@@ -305,15 +439,17 @@ class _Item extends StatelessWidget {
               child: Text(
                 value!,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
+                style: Theme.of(context).textTheme.bodyMedium
                     ?.copyWith(color: AppColors.inkSoft),
               ),
             ),
           if (onTap != null) ...[
             const SizedBox(width: 6),
-            const Icon(AppIcons.caretRightBold, size: 14, color: AppColors.inkFaint),
+            const Icon(
+              AppIcons.caretRightBold,
+              size: 14,
+              color: AppColors.inkFaint,
+            ),
           ],
         ],
       ),

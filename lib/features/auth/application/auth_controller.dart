@@ -4,6 +4,7 @@ import '../../../core/config/env.dart';
 import '../data/auth_repository.dart';
 import '../data/supabase_auth_repository.dart';
 import '../data/user_profile.dart';
+import '../../../core/l10n/strings.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => Env.useMockData ? MockAuthRepository() : SupabaseAuthRepository(),
@@ -43,10 +44,16 @@ class AuthController extends AsyncNotifier<UserProfile?> {
     } on AuthException catch (e) {
       return e.message;
     } catch (_) {
-      return 'No pudimos conectarnos. Intenta de nuevo.';
+      return S.current.errorConnect;
     }
   }
 }
+
+/// Idioma de la app: el elegido en el perfil o, si no eligió, el del teléfono.
+final languageProvider = Provider<String>(
+  (ref) =>
+      ref.watch(authControllerProvider).value?.language ?? S.deviceLanguage,
+);
 
 /// Moneda del usuario actual (por defecto COP).
 final currencyProvider = Provider<String>(

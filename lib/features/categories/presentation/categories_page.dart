@@ -5,18 +5,22 @@ import 'package:gastosmart/core/theme/app_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/errors.dart';
 import '../../../shared/widgets/category_badge.dart';
 import '../../../shared/widgets/common.dart';
 import '../../expenses/application/expenses_controller.dart';
 import '../application/categories_controller.dart';
 import '../data/category.dart';
 
+import 'package:gastosmart/core/l10n/strings.dart';
+
 class CategoriesPage extends ConsumerWidget {
   const CategoriesPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final categories = ref.watch(categoriesControllerProvider).value ?? const [];
+    final categories =
+        ref.watch(categoriesControllerProvider).value ?? const [];
     final monthExpenses = ref.watch(monthExpensesProvider);
 
     return Scaffold(
@@ -25,16 +29,14 @@ class CategoriesPage extends ConsumerWidget {
           icon: const Icon(AppIcons.arrowLeftBold),
           onPressed: () => context.pop(),
         ),
-        title: const Text('Categorías'),
+        title: Text(S.of(context).categories),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           Text(
-            'Organiza tus gastos como tú los piensas. Toca una para editarla.',
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
+            S.of(context).categoriesIntro,
+            style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: AppColors.inkSoft),
           ),
           const SizedBox(height: 16),
@@ -48,12 +50,19 @@ class CategoriesPage extends ConsumerWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
                   leading: CategoryBadge(category: c),
-                  title: Text(c.name, style: Theme.of(context).textTheme.titleMedium),
+                  title: Text(
+                    c.label,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   subtitle: Text(
-                    _count(monthExpenses.where((e) => e.categoryId == c.id).length),
+                    _count(
+                      monthExpenses.where((e) => e.categoryId == c.id).length,
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   trailing: const Icon(
@@ -72,15 +81,14 @@ class CategoriesPage extends ConsumerWidget {
         child: FilledButton.icon(
           onPressed: () => showCategoryEditor(context, ref),
           icon: const Icon(AppIcons.plusBold, size: 18),
-          label: const Text('Nueva categoría'),
+          label: Text(S.of(context).newCategory),
         ),
       ),
     );
   }
 
-  String _count(int n) => n == 0
-      ? 'Sin gastos este mes'
-      : '$n ${n == 1 ? 'gasto' : 'gastos'} este mes';
+  String _count(int n) =>
+      n == 0 ? S.current.noExpensesMonth : S.current.expensesThisMonth(n);
 }
 
 /// Hoja inferior para crear o editar una categoría.
@@ -91,6 +99,8 @@ Future<void> showCategoryEditor(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    // Por encima de la barra inferior de las pestañas.
+    useRootNavigator: true,
     isScrollControlled: true,
     builder: (context) => _CategoryEditor(category: category),
   );
@@ -106,14 +116,20 @@ class _CategoryEditor extends ConsumerStatefulWidget {
 }
 
 class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
-  late final _name = TextEditingController(text: widget.category?.name ?? '');
+  late final _name = TextEditingController(text: widget.category?.label ?? '');
   late String _icon = widget.category?.iconKey ?? 'tag';
   late int _color =
       widget.category?.colorValue ?? AppColors.categoryPalette.first.toARGB32();
   bool _saving = false;
 
+  /// Error que se muestra bajo el nombre (los avisos normales quedarían
+  /// detrás de la hoja).
+  String? _error;
+
+  String get _duplicateMessage => S.current.duplicateCategory;
+
   bool get _isEdit => widget.category != null;
-  bool get _canDelete => _isEdit && widget.category!.id != 'cat-other';
+  bool get _canDelete => _isEdit && !widget.category!.isFallback;
 
   @override
   void dispose() {
@@ -122,16 +138,50 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
   }
 
   Future<void> _save() async {
-    final name = _name.text.trim();
-    if (name.isEmpty) return;
-    setState(() => _saving = true);
+    final typed = _name.text.trim();
+    if (typed.isEmpty) return;
+    // Categoría por defecto sin renombrar: se conserva su nombre original
+    // (se guarda en español y se traduce al mostrarla).
+    final original = widget.category;
+    final name =
+        original != null && original.isDefault && typed == original.label
+        ? original.name
+        : typed;
+    final existing = ref.read(categoriesControllerProvider).value ?? const [];
+    final taken = existing.any(
+      (c) =>
+          c.id != widget.category?.id &&
+          (c.name.toLowerCase() == name.toLowerCase() ||
+              c.label.toLowerCase() == name.toLowerCase()),
+    );
+    if (taken) {
+      setState(() => _error = _duplicateMessage);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     final ctrl = ref.read(categoriesControllerProvider.notifier);
-    if (_isEdit) {
-      await ctrl.edit(
-        widget.category!.copyWith(name: name, iconKey: _icon, colorValue: _color),
-      );
-    } else {
-      await ctrl.add(name: name, iconKey: _icon, colorValue: _color);
+    try {
+      if (_isEdit) {
+        await ctrl.edit(
+          widget.category!.copyWith(
+            name: name,
+            iconKey: _icon,
+            colorValue: _color,
+          ),
+        );
+      } else {
+        await ctrl.add(name: name, iconKey: _icon, colorValue: _color);
+      }
+    } catch (err) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = friendlyError(err, duplicate: _duplicateMessage);
+      });
+      return;
     }
     if (mounted) Navigator.pop(context);
   }
@@ -140,27 +190,30 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('¿Eliminar "${widget.category!.name}"?'),
-        content: const Text(
-          'Los gastos de esta categoría quedarán como "Sin categoría".',
-        ),
+        title: Text(S.of(context).deleteCategoryQ(widget.category!.label)),
+        content: Text(S.of(context).deleteCategoryBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: Text(S.of(context).cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.tomato),
-            child: const Text('Eliminar'),
+            child: Text(S.of(context).delete),
           ),
         ],
       ),
     );
     if (ok != true) return;
-    await ref
-        .read(categoriesControllerProvider.notifier)
-        .remove(widget.category!.id);
+    try {
+      await ref
+          .read(categoriesControllerProvider.notifier)
+          .remove(widget.category!.id);
+    } catch (err) {
+      if (mounted) setState(() => _error = friendlyError(err));
+      return;
+    }
     if (mounted) Navigator.pop(context);
   }
 
@@ -189,29 +242,34 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
-                    _isEdit ? 'Editar categoría' : 'Nueva categoría',
+                    _isEdit
+                        ? S.of(context).editCategory
+                        : S.of(context).newCategory,
                     style: AppTypography.title(size: 20),
                   ),
                 ),
                 if (_canDelete)
                   IconButton(
-                    tooltip: 'Eliminar',
+                    tooltip: S.of(context).delete,
                     onPressed: _delete,
                     icon: const Icon(AppIcons.trash, color: AppColors.tomato),
                   ),
               ],
             ),
             const SizedBox(height: 20),
-            const FieldLabel('Nombre'),
+            FieldLabel(S.of(context).name),
             TextField(
               controller: _name,
               autofocus: !_isEdit,
               textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(hintText: 'Ej: Mascotas'),
+              onChanged: (_) => setState(() => _error = null),
+              decoration: InputDecoration(
+                hintText: S.of(context).categoryHint,
+                errorText: _error,
+              ),
             ),
             const SizedBox(height: 18),
-            const FieldLabel('Color'),
+            FieldLabel(S.of(context).color),
             Wrap(
               spacing: 10,
               runSpacing: 10,
@@ -234,14 +292,18 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
                         ),
                       ),
                       child: _color == c.toARGB32()
-                          ? const Icon(AppIcons.checkBold, size: 16, color: AppColors.card)
+                          ? const Icon(
+                              AppIcons.checkBold,
+                              size: 16,
+                              color: AppColors.card,
+                            )
                           : null,
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 18),
-            const FieldLabel('Ícono'),
+            FieldLabel(S.of(context).icon),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -259,13 +321,17 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
                             : AppColors.card,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: _icon == entry.key ? Color(_color) : AppColors.line,
+                          color: _icon == entry.key
+                              ? Color(_color)
+                              : AppColors.line,
                         ),
                       ),
                       child: Icon(
                         entry.value,
                         size: 21,
-                        color: _icon == entry.key ? Color(_color) : AppColors.inkSoft,
+                        color: _icon == entry.key
+                            ? Color(_color)
+                            : AppColors.inkSoft,
                       ),
                     ),
                   ),
@@ -274,7 +340,11 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
             const SizedBox(height: 24),
             FilledButton(
               onPressed: _name.text.trim().isEmpty || _saving ? null : _save,
-              child: Text(_isEdit ? 'Guardar cambios' : 'Crear categoría'),
+              child: Text(
+                _isEdit
+                    ? S.of(context).saveChanges
+                    : S.of(context).createCategory,
+              ),
             ),
           ],
         ),

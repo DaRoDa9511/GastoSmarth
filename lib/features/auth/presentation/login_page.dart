@@ -7,6 +7,8 @@ import '../../../shared/widgets/common.dart';
 import '../application/auth_controller.dart';
 import 'widgets/auth_scaffold.dart';
 
+import 'package:gastosmart/core/l10n/strings.dart';
+
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
@@ -49,11 +51,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      title: 'Hola de nuevo',
-      subtitle: 'Entra para seguir con tus cuentas al día.',
+      title: S.of(context).loginTitle,
+      subtitle: S.of(context).loginSubtitle,
       footer: TextButton(
         onPressed: () => context.pushReplacement('/register'),
-        child: const Text('¿No tienes cuenta? Crea una'),
+        child: Text(S.of(context).noAccount),
       ),
       children: [
         Form(
@@ -63,20 +65,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_error != null) AuthErrorBanner(_error!),
-                const FieldLabel('Correo'),
+                FieldLabel(S.of(context).email),
                 TextFormField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.email],
                   validator: validateEmail,
-                  decoration: const InputDecoration(
-                    hintText: 'tu@correo.com',
+                  decoration: InputDecoration(
+                    hintText: S.of(context).emailHint,
                     prefixIcon: Icon(AppIcons.envelopeSimple, size: 20),
                   ),
                 ),
                 const SizedBox(height: 18),
-                const FieldLabel('Contraseña'),
+                FieldLabel(S.of(context).password),
                 PasswordField(
                   controller: _password,
                   validator: validatePassword,
@@ -84,7 +86,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 ),
                 const SizedBox(height: 28),
                 LoadingButton(
-                  label: 'Entrar',
+                  label: S.of(context).signIn,
                   loading: _loading,
                   onPressed: _submit,
                 ),

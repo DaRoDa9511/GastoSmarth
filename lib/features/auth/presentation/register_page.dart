@@ -8,6 +8,8 @@ import '../../../shared/widgets/common.dart';
 import '../application/auth_controller.dart';
 import 'widgets/auth_scaffold.dart';
 
+import 'package:gastosmart/core/l10n/strings.dart';
+
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
 
@@ -51,11 +53,11 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      title: 'Crea tu cuenta',
-      subtitle: 'Te toma menos de un minuto. Ya vienes con categorías listas.',
+      title: S.of(context).registerTitle,
+      subtitle: S.of(context).registerSubtitle,
       footer: TextButton(
         onPressed: () => context.pushReplacement('/login'),
-        child: const Text('¿Ya tienes cuenta? Entra'),
+        child: Text(S.of(context).alreadyAccount),
       ),
       children: [
         Form(
@@ -64,52 +66,55 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_error != null) AuthErrorBanner(_error!),
-                const FieldLabel('Nombre'),
+                if (_error != null)
+                  AuthErrorBanner(
+                    _error!,
+                    info: _error == S.of(context).confirmEmail,
+                  ),
+                FieldLabel(S.of(context).name),
                 TextFormField(
                   controller: _name,
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.name],
-                  validator: (v) =>
-                      (v?.trim().length ?? 0) < 2 ? 'Escribe tu nombre' : null,
-                  decoration: const InputDecoration(
-                    hintText: '¿Cómo te llamas?',
+                  validator: (v) => (v?.trim().length ?? 0) < 2
+                      ? S.of(context).writeYourName
+                      : null,
+                  decoration: InputDecoration(
+                    hintText: S.of(context).nameHint,
                     prefixIcon: Icon(AppIcons.user, size: 20),
                   ),
                 ),
                 const SizedBox(height: 18),
-                const FieldLabel('Correo'),
+                FieldLabel(S.of(context).email),
                 TextFormField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.email],
                   validator: validateEmail,
-                  decoration: const InputDecoration(
-                    hintText: 'tu@correo.com',
+                  decoration: InputDecoration(
+                    hintText: S.of(context).emailHint,
                     prefixIcon: Icon(AppIcons.envelopeSimple, size: 20),
                   ),
                 ),
                 const SizedBox(height: 18),
-                const FieldLabel('Contraseña'),
+                FieldLabel(S.of(context).password),
                 PasswordField(
                   controller: _password,
-                  hint: 'Mínimo 6 caracteres',
+                  hint: S.of(context).minPassword,
                   validator: validatePassword,
                   onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Tus datos son solo tuyos: nadie más puede verlos.',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
+                  S.of(context).privacyNote,
+                  style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: AppColors.inkSoft),
                 ),
                 const SizedBox(height: 24),
                 LoadingButton(
-                  label: 'Crear cuenta',
+                  label: S.of(context).createAccount,
                   loading: _loading,
                   onPressed: _submit,
                 ),
