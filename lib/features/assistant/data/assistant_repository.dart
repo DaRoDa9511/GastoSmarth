@@ -1,7 +1,11 @@
+import '../../../core/l10n/strings.dart';
+import '../../../core/supabase/db_tables.dart';
+import '../../../core/supabase/supabase_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../categories/data/category.dart';
 import '../../dashboard/application/insights.dart';
 import '../../expenses/data/expense.dart';
+import 'chat_message.dart';
 
 /// Contexto que recibe el asistente para responder.
 class AssistantContext {
@@ -10,23 +14,106 @@ class AssistantContext {
     required this.categories,
     required this.currency,
     required this.now,
+    this.history = const [],
   });
 
   final List<Expense> expenses;
   final Map<String, Category> categories;
   final String currency;
   final DateTime now;
+
+  /// Mensajes anteriores de la conversación (sin la pregunta actual).
+  final List<ChatMessage> history;
 }
 
-/// Contrato del asistente. La versión real llamará a la Edge Function
-/// `assistant-chat`, que arma el contexto en el servidor y consulta la IA.
+/// Contrato del asistente.
 abstract interface class AssistantRepository {
   Future<String> reply(String message, AssistantContext context);
+
+  /// Conversación guardada (los mensajes más recientes, en orden).
+  Future<List<ChatMessage>> loadHistory();
+
+  /// Borra la conversación guardada.
+  Future<void> clearHistory();
+}
+
+/// Asistente con IA: la Edge Function lee los gastos del usuario en el
+/// servidor (con sus permisos), consulta la IA y guarda la conversación.
+class SupabaseAssistantRepository implements AssistantRepository {
+  static const _historyLimit = 50;
+
+  @override
+  Future<List<ChatMessage>> loadHistory() async {
+    final rows = await supabase
+        .from(Db.chatMessages)
+        .select('id, role, content, created_at')
+        .order('created_at', ascending: false)
+        .limit(_historyLimit);
+    return sortHistory([
+      for (final r in rows)
+        ChatMessage.fromJson({
+          ...r,
+          'content': plainText(r['content'] as String),
+        }),
+    ]);
+  }
+
+  /// Orden cronológico. La pregunta y su respuesta se guardan con la misma
+  /// hora, así que en un empate la pregunta va primero.
+  static List<ChatMessage> sortHistory(List<ChatMessage> list) =>
+      [...list]..sort((a, b) {
+        final byTime = a.createdAt.compareTo(b.createdAt);
+        if (byTime != 0) return byTime;
+        return (a.isUser ? 0 : 1) - (b.isUser ? 0 : 1);
+      });
+
+  @override
+  Future<void> clearHistory() async {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return;
+    await supabase.from(Db.chatMessages).delete().eq('user_id', userId);
+  }
+
+  @override
+  Future<String> reply(String message, AssistantContext ctx) async {
+    final res = await supabase.functions.invoke(
+      Db.assistantFunction,
+      body: {
+        'message': message,
+        'utc_offset_minutes': ctx.now.timeZoneOffset.inMinutes,
+        'language': S.current.lang,
+        'history': [
+          for (final m in ctx.history.reversed.take(10).toList().reversed)
+            {'role': m.isUser ? 'user' : 'assistant', 'content': m.content},
+        ],
+      },
+    );
+    final reply = (res.data as Map?)?['reply'];
+    if (reply is! String || reply.trim().isEmpty) {
+      throw StateError('Respuesta vacía');
+    }
+    return plainText(reply);
+  }
+
+  /// La IA a veces responde con Markdown (`**negrita**`, `# título`); la
+  /// burbuja muestra texto plano, así que se quitan esas marcas.
+  static String plainText(String text) => text
+      .replaceAll('**', '')
+      .replaceAll('__', '')
+      .replaceAll(RegExp(r'^#{1,6}\s*', multiLine: true), '')
+      .replaceAll(RegExp(r'^\s*\*\s+', multiLine: true), '- ')
+      .trim();
 }
 
 /// Asistente simulado: responde con reglas simples usando los datos locales.
 /// Sirve para diseñar la conversación antes de conectar la IA real.
 class MockAssistantRepository implements AssistantRepository {
+  @override
+  Future<List<ChatMessage>> loadHistory() async => const [];
+
+  @override
+  Future<void> clearHistory() async {}
+
   @override
   Future<String> reply(String message, AssistantContext ctx) async {
     await Future<void>.delayed(const Duration(milliseconds: 1100));
@@ -71,7 +158,9 @@ class MockAssistantRepository implements AssistantRepository {
           'en ${list.length} movimientos.';
     }
 
-    if (q.contains('promedio') || q.contains('diario') || q.contains('al dia')) {
+    if (q.contains('promedio') ||
+        q.contains('diario') ||
+        q.contains('al dia')) {
       final avg = Insights.dailyAverage(ctx.expenses, month, now: ctx.now);
       return 'Tu promedio este mes es de ${money(avg)} por día.';
     }
@@ -90,10 +179,17 @@ class MockAssistantRepository implements AssistantRepository {
           '${second == null ? '' : ' Le sigue ${second.category?.name ?? 'Sin categoría'} con ${money(second.total)}.'}';
     }
 
-    if (q.contains('anterior') || q.contains('pasado') || q.contains('compar')) {
-      final change =
-          Insights.changeVsPrevious(ctx.expenses, month, now: ctx.now);
-      if (change == null) return 'No tengo datos del mes anterior para comparar.';
+    if (q.contains('anterior') ||
+        q.contains('pasado') ||
+        q.contains('compar')) {
+      final change = Insights.changeVsPrevious(
+        ctx.expenses,
+        month,
+        now: ctx.now,
+      );
+      if (change == null) {
+        return 'No tengo datos del mes anterior para comparar.';
+      }
       final pct = (change.abs() * 100).toStringAsFixed(0);
       return change >= 0
           ? 'A esta altura del mes vas $pct % por encima del mes pasado.'

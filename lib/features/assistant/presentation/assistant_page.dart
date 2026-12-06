@@ -11,6 +11,8 @@ import '../../auth/application/auth_controller.dart';
 import '../application/chat_controller.dart';
 import '../data/chat_message.dart';
 
+import 'package:gastosmart/core/l10n/strings.dart';
+
 class AssistantPage extends ConsumerStatefulWidget {
   const AssistantPage({super.key});
 
@@ -21,15 +23,6 @@ class AssistantPage extends ConsumerStatefulWidget {
 class _AssistantPageState extends ConsumerState<AssistantPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
-
-  static const _suggestions = [
-    '¿Cuánto gasté este mes?',
-    '¿En qué categoría gasto más?',
-    '¿Cuánto llevo en Comida?',
-    '¿Cuál fue mi gasto más grande?',
-    '¿Cómo voy vs el mes pasado?',
-    '¿Cuál es mi promedio diario?',
-  ];
 
   @override
   void dispose() {
@@ -72,8 +65,19 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
               onClear: ref.read(chatControllerProvider.notifier).clear,
             ),
             Expanded(
-              child: chat.messages.isEmpty
-                  ? _Intro(suggestions: _suggestions, onAsk: _send)
+              child: chat.isLoading && chat.messages.isEmpty
+                  ? const Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : chat.messages.isEmpty
+                  ? _Intro(
+                      suggestions: S.of(context).assistantSuggestions,
+                      onAsk: _send,
+                    )
                   : ListView.builder(
                       controller: _scroll,
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
@@ -90,7 +94,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   children: [
-                    for (final s in _suggestions)
+                    for (final s in S.of(context).assistantSuggestions)
                       Padding(
                         padding: const EdgeInsets.only(right: 8, bottom: 8),
                         child: _SuggestionChip(text: s, onTap: () => _send(s)),
@@ -141,9 +145,12 @@ class _Header extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Asistente', style: AppTypography.title(size: 20)),
                 Text(
-                  'Responde con tus gastos reales',
+                  S.of(context).navAssistant,
+                  style: AppTypography.title(size: 20),
+                ),
+                Text(
+                  S.of(context).assistantSubtitle,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -151,7 +158,7 @@ class _Header extends StatelessWidget {
           ),
           if (canClear)
             IconButton(
-              tooltip: 'Nueva conversación',
+              tooltip: S.of(context).newConversation,
               onPressed: onClear,
               icon: const Icon(AppIcons.arrowCounterClockwise),
             ),
@@ -174,27 +181,27 @@ class _Intro extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
       children: [
         Text(
-          'Hola $name,\n¿qué quieres saber\nde tu plata?',
+          S.of(context).assistantHello(name),
           style: AppTypography.display(size: 30),
         ),
         const SizedBox(height: 10),
         Text(
-          'Pregunta como le preguntarías a un amigo. Uso solo tus gastos '
-          'registrados para responder.',
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
+          S.of(context).assistantIntro,
+          style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: AppColors.inkSoft, height: 1.45),
         ),
         const SizedBox(height: 28),
-        const FieldLabel('Prueba con'),
+        FieldLabel(S.of(context).tryWith),
         for (final s in suggestions)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Pressable(
               onTap: () => onAsk(s),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.card,
                   borderRadius: BorderRadius.circular(16),
@@ -203,7 +210,10 @@ class _Intro extends ConsumerWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(s, style: Theme.of(context).textTheme.bodyLarge),
+                      child: Text(
+                        s,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
                     ),
                     const Icon(
                       AppIcons.arrowUpRightBold,
@@ -253,9 +263,9 @@ class _Bubble extends StatelessWidget {
               SelectableText(
                 message.content,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: user ? AppColors.paper : AppColors.ink,
-                      height: 1.4,
-                    ),
+                  color: user ? AppColors.paper : AppColors.ink,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -350,17 +360,21 @@ class _SuggestionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Pressable(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: AppColors.paperDeep,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Text(text, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.ink)),
-        ),
-      );
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.paperDeep,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: AppColors.ink),
+      ),
+    ),
+  );
 }
 
 class _InputBar extends StatelessWidget {
@@ -390,7 +404,7 @@ class _InputBar extends StatelessWidget {
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => onSend(),
               decoration: InputDecoration(
-                hintText: 'Escribe tu pregunta…',
+                hintText: S.of(context).askHint,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(26),
                   borderSide: const BorderSide(color: AppColors.line),
@@ -401,16 +415,21 @@ class _InputBar extends StatelessWidget {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(26),
-                  borderSide: const BorderSide(color: AppColors.ink, width: 1.5),
+                  borderSide: const BorderSide(
+                    color: AppColors.ink,
+                    width: 1.5,
+                  ),
                 ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 14,
+                ),
               ),
             ),
           ),
           const SizedBox(width: 8),
           IconButton.filled(
-            tooltip: 'Enviar',
+            tooltip: S.of(context).send,
             onPressed: enabled ? onSend : null,
             style: IconButton.styleFrom(
               backgroundColor: AppColors.tomato,
