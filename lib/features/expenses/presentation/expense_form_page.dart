@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/amount_input_formatter.dart';
+import '../../../core/utils/currencies.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/receipt.dart';
@@ -16,8 +17,11 @@ import '../../auth/application/auth_controller.dart';
 import '../../categories/application/categories_controller.dart';
 import '../../categories/data/category.dart';
 import '../../scan/data/scan_repository.dart';
+import '../../scan/presentation/scan_page.dart' show scanRepositoryProvider;
 import '../application/expenses_controller.dart';
 import '../data/expense.dart';
+
+import 'package:gastosmart/core/l10n/strings.dart';
 
 /// Crear, editar o confirmar un gasto leído de un recibo.
 class ExpenseFormPage extends ConsumerStatefulWidget {
@@ -41,6 +45,8 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
   String? _categoryId;
   bool _saving = false;
   bool _triedSave = false;
+  bool _saved = false;
+  late final ScanRepository _scanRepo;
 
   bool get _isEdit => widget.initial != null;
   bool get _isScan => widget.scan != null;
@@ -48,11 +54,17 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
   @override
   void initState() {
     super.initState();
+    _scanRepo = ref.read(scanRepositoryProvider);
     final e = widget.initial;
     final s = widget.scan;
     final amount = e?.amount ?? s?.total;
     _amount = TextEditingController(
-      text: amount == null ? '' : AmountInputFormatter.format(amount),
+      text: amount == null
+          ? ''
+          : AmountInputFormatter.formatValue(
+              amount,
+              currency: ref.read(currencyProvider),
+            ),
     );
     _merchant = TextEditingController(text: e?.merchant ?? s?.merchant ?? '');
     _note = TextEditingController(text: e?.note ?? '');
@@ -62,13 +74,19 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
 
   @override
   void dispose() {
+    // Escaneo cancelado: la foto subida ya no sirve y se borra.
+    final scan = widget.scan;
+    if (scan != null && !_saved) _scanRepo.discard(scan);
     _amount.dispose();
     _merchant.dispose();
     _note.dispose();
     super.dispose();
   }
 
-  double get _amountValue => AmountInputFormatter.parse(_amount.text);
+  double get _amountValue => AmountInputFormatter.parse(
+    _amount.text,
+    currency: ref.read(currencyProvider),
+  );
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
@@ -77,7 +95,7 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
       initialDate: _date.isAfter(now) ? now : _date,
       firstDate: DateTime(now.year - 3),
       lastDate: now,
-      helpText: 'Fecha del gasto',
+      helpText: S.of(context).expenseDate,
     );
     if (picked != null) setState(() => _date = picked);
   }
@@ -98,12 +116,22 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
     final expense = Expense(
       id: base?.id ?? const Uuid().v4(),
       amount: _amountValue,
-      spentAt: DateTime(_date.year, _date.month, _date.day, clock.hour, clock.minute),
+      spentAt: DateTime(
+        _date.year,
+        _date.month,
+        _date.day,
+        clock.hour,
+        clock.minute,
+      ),
       categoryId: _categoryId,
       merchant: merchant.isEmpty ? null : merchant,
       note: note.isEmpty ? null : note,
-      receiptPath: base?.receiptPath ?? widget.scan?.imagePath,
-      origin: base?.origin ?? (_isScan ? ExpenseOrigin.ocr : ExpenseOrigin.manual),
+      receiptPath: base?.receiptPath ?? widget.scan?.receiptPath,
+      origin:
+          base?.origin ??
+          (_isScan && !widget.scan!.aiFailed
+              ? ExpenseOrigin.ocr
+              : ExpenseOrigin.manual),
     );
     try {
       if (_isEdit) {
@@ -111,31 +139,36 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
       } else {
         await ctrl.add(expense);
       }
+      _saved = true;
       if (!mounted) return;
       HapticFeedback.lightImpact();
       context.pop(true);
-      showAppSnack(context, _isEdit ? 'Cambios guardados' : 'Gasto registrado');
+      showAppSnack(
+        context,
+        _isEdit ? S.of(context).changesSaved : S.of(context).expenseSaved,
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      showAppSnack(context, 'No se pudo guardar. Intenta de nuevo.');
+      showAppSnack(context, S.of(context).couldNotSave);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final categories = ref.watch(categoriesControllerProvider).value ?? const [];
+    final categories =
+        ref.watch(categoriesControllerProvider).value ?? const [];
     final currency = ref.watch(currencyProvider);
     final title = _isEdit
-        ? 'Editar gasto'
+        ? S.of(context).editExpense
         : _isScan
-            ? 'Revisa el recibo'
-            : 'Nuevo gasto';
+        ? S.of(context).reviewReceipt
+        : S.of(context).newExpense;
 
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Cerrar',
+          tooltip: S.of(context).close,
           icon: const Icon(AppIcons.xBold),
           onPressed: () => context.pop(),
         ),
@@ -153,7 +186,7 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
             onChanged: () => setState(() {}),
           ),
           const SizedBox(height: 24),
-          const FieldLabel('Categoría'),
+          FieldLabel(S.of(context).category),
           _CategoryPicker(
             categories: categories,
             selected: _categoryId,
@@ -161,18 +194,18 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
             onSelect: (id) => setState(() => _categoryId = id),
           ),
           const SizedBox(height: 22),
-          const FieldLabel('Comercio'),
+          FieldLabel(S.of(context).merchant),
           TextField(
             controller: _merchant,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              hintText: '¿Dónde fue?',
+            decoration: InputDecoration(
+              hintText: S.of(context).whereWasIt,
               prefixIcon: Icon(AppIcons.storefront, size: 20),
             ),
           ),
           const SizedBox(height: 18),
-          const FieldLabel('Fecha'),
+          FieldLabel(S.of(context).date),
           InkWell(
             onTap: _pickDate,
             borderRadius: BorderRadius.circular(14),
@@ -185,15 +218,13 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
             ),
           ),
           const SizedBox(height: 18),
-          const FieldLabel('Nota (opcional)'),
+          FieldLabel(S.of(context).noteOptional),
           TextField(
             controller: _note,
             minLines: 2,
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              hintText: 'Ej: almuerzo con el equipo',
-            ),
+            decoration: InputDecoration(hintText: S.of(context).noteHint),
           ),
         ],
       ),
@@ -210,7 +241,11 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
                     color: AppColors.paper,
                   ),
                 )
-              : Text(_isEdit ? 'Guardar cambios' : 'Guardar gasto'),
+              : Text(
+                  _isEdit
+                      ? S.of(context).saveChanges
+                      : S.of(context).saveExpense,
+                ),
         ),
       ),
     );
@@ -220,7 +255,9 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
 /// `Hoy, 2 dic 2026` · `Ayer, 1 dic 2026` · `28 nov 2026`
 String _dateLabel(DateTime d) {
   final rel = Fmt.relativeDay(d);
-  return (rel == 'Hoy' || rel == 'Ayer') ? '$rel, ${Fmt.date(d)}' : Fmt.date(d);
+  return (rel == S.current.today || rel == S.current.yesterday)
+      ? '$rel, ${Fmt.date(d)}'
+      : Fmt.date(d);
 }
 
 class _AmountField extends StatelessWidget {
@@ -254,7 +291,9 @@ class _AmountField extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            error ? 'ESCRIBE EL MONTO' : 'MONTO ($currency)',
+            error
+                ? S.of(context).enterAmount
+                : S.of(context).amountIn(currency),
             style: AppTypography.label(
               color: error ? AppColors.tomato : AppColors.inkSoft,
             ),
@@ -264,14 +303,19 @@ class _AmountField extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text(r'$', style: style.copyWith(color: AppColors.inkFaint)),
+              Text(
+                Currencies.of(currency).symbol,
+                style: style.copyWith(color: AppColors.inkFaint),
+              ),
               const SizedBox(width: 6),
               IntrinsicWidth(
                 child: TextField(
                   controller: controller,
                   autofocus: autofocus,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [AmountInputFormatter()],
+                  keyboardType: TextInputType.numberWithOptions(
+                    decimal: Currencies.of(currency).decimals > 0,
+                  ),
+                  inputFormatters: [AmountInputFormatter(currency: currency)],
                   onChanged: (_) => onChanged(),
                   style: style,
                   cursorColor: AppColors.tomato,
@@ -325,7 +369,10 @@ class _CategoryPicker extends StatelessWidget {
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
                   decoration: BoxDecoration(
                     color: selected == c.id ? c.color : AppColors.card,
                     borderRadius: BorderRadius.circular(14),
@@ -343,13 +390,13 @@ class _CategoryPicker extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        c.name,
+                        c.label,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: selected == c.id
-                                  ? AppColors.card
-                                  : AppColors.ink,
-                            ),
+                          fontWeight: FontWeight.w600,
+                          color: selected == c.id
+                              ? AppColors.card
+                              : AppColors.ink,
+                        ),
                       ),
                     ],
                   ),
@@ -361,10 +408,8 @@ class _CategoryPicker extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8, left: 2),
             child: Text(
-              'Elige una categoría',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
+              S.of(context).pickCategory,
+              style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: AppColors.tomato),
             ),
           ),
@@ -402,10 +447,17 @@ class _ScanBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const InkStamp(text: 'Leído por IA', angle: -0.04),
+                InkStamp(
+                  text: scan.aiFailed
+                      ? S.of(context).photoSaved
+                      : S.of(context).readByAi,
+                  angle: -0.04,
+                ),
                 const SizedBox(height: 8),
                 Text(
-                  'Revisa que los datos estén bien antes de guardar.',
+                  scan.aiFailed
+                      ? S.of(context).aiFailed
+                      : S.of(context).checkBeforeSave,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ],

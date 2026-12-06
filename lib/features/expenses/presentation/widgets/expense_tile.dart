@@ -10,6 +10,8 @@ import '../../../auth/application/auth_controller.dart';
 import '../../../categories/application/categories_controller.dart';
 import '../../data/expense.dart';
 
+import 'package:gastosmart/core/l10n/strings.dart';
+
 /// Fila de gasto: categoría, comercio, detalle y monto.
 class ExpenseTile extends ConsumerWidget {
   const ExpenseTile({
@@ -28,7 +30,7 @@ class ExpenseTile extends ConsumerWidget {
     final category = ref.watch(categoriesByIdProvider)[expense.categoryId];
     final currency = ref.watch(currencyProvider);
     final subtitle = [
-      category?.name ?? 'Sin categoría',
+      category?.label ?? S.of(context).noCategory,
       if (showDate) Fmt.relativeDay(expense.spentAt),
       if (!showDate && (expense.note?.isNotEmpty ?? false)) expense.note!,
     ].join(' · ');
@@ -72,7 +74,7 @@ class ExpenseTile extends ConsumerWidget {
                 ),
                 if (expense.isScanned) ...[
                   const SizedBox(height: 3),
-                  const Row(
+                  Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
@@ -82,7 +84,7 @@ class ExpenseTile extends ConsumerWidget {
                       ),
                       SizedBox(width: 3),
                       Text(
-                        'recibo',
+                        S.of(context).receiptWord,
                         style: TextStyle(
                           fontSize: 10.5,
                           color: AppColors.tomato,

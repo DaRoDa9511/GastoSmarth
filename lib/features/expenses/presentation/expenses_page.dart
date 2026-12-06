@@ -7,15 +7,21 @@ import 'package:gastosmart/core/theme/app_icons.dart';
 import '../../../core/router/app_shell.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/errors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/receipt.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../categories/application/categories_controller.dart';
 import '../../dashboard/application/insights.dart';
+import '../../categories/data/category.dart';
 import '../application/expenses_controller.dart';
+import '../application/statement.dart';
 import '../data/expense.dart';
 import 'widgets/expense_tile.dart';
+import 'widgets/export_sheet.dart';
+
+import 'package:gastosmart/core/l10n/strings.dart';
 
 class ExpensesPage extends ConsumerStatefulWidget {
   const ExpensesPage({super.key});
@@ -50,13 +56,44 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   Future<void> _delete(Expense e) async {
     HapticFeedback.mediumImpact();
     final ctrl = ref.read(expensesControllerProvider.notifier);
-    final removed = await ctrl.remove(e.id);
+    final Expense? removed;
+    try {
+      removed = await ctrl.remove(e.id);
+    } catch (err) {
+      if (mounted) showAppSnack(context, friendlyError(err));
+      return;
+    }
     if (!mounted || removed == null) return;
-    showAppSnack(
+    final messenger = ScaffoldMessenger.of(context);
+    showAppSnackOn(
+      messenger,
+      S.of(context).expenseDeleted,
+      actionLabel: S.of(context).undo,
+      onAction: () => ctrl.restore(removed!).catchError((Object err) {
+        showAppSnackOn(messenger, friendlyError(err));
+      }),
+    ).closed.then((reason) {
+      if (reason != SnackBarClosedReason.action) ctrl.purgeReceipt(removed!);
+    });
+  }
+
+  void _export(
+    List<Expense> items,
+    List<Category> categories,
+    DateTime month,
+    String currency,
+  ) {
+    final byId = {for (final c in categories) c.id: c};
+    showExportSheet(
       context,
-      'Gasto eliminado',
-      actionLabel: 'Deshacer',
-      onAction: () => ctrl.restore(removed),
+      Statement(
+        expenses: items,
+        categories: byId,
+        month: month,
+        currency: currency,
+        categoryName: byId[_categoryId]?.label,
+        query: _query,
+      ),
     );
   }
 
@@ -64,7 +101,8 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(expensesControllerProvider);
     final month = ref.watch(selectedMonthProvider);
-    final categories = ref.watch(categoriesControllerProvider).value ?? const [];
+    final categories =
+        ref.watch(categoriesControllerProvider).value ?? const [];
     final currency = ref.watch(currencyProvider);
     final items = _filter(ref.watch(monthExpensesProvider));
     final groups = _groupByDay(items);
@@ -81,10 +119,25 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text('Gastos', style: AppTypography.display(size: 30)),
+                      child: Text(
+                        S.of(context).expensesWord,
+                        style: AppTypography.display(size: 30),
+                      ),
                     ),
+                    IconButton.outlined(
+                      tooltip: S.of(context).exportStatement,
+                      style: IconButton.styleFrom(
+                        foregroundColor: AppColors.ink,
+                        side: const BorderSide(color: AppColors.line),
+                        fixedSize: const Size(46, 46),
+                      ),
+                      onPressed: () =>
+                          _export(items, categories, month, currency),
+                      icon: const Icon(AppIcons.download, size: 20),
+                    ),
+                    const SizedBox(width: 8),
                     IconButton.filled(
-                      tooltip: 'Agregar gasto',
+                      tooltip: S.of(context).addExpense,
                       style: IconButton.styleFrom(
                         backgroundColor: AppColors.ink,
                         foregroundColor: AppColors.paper,
@@ -110,7 +163,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text('TOTAL', style: AppTypography.label()),
+                        Text(S.of(context).total, style: AppTypography.label()),
                         Text(
                           Fmt.money(Insights.total(items), currency: currency),
                           style: AppTypography.money(size: 16),
@@ -129,11 +182,8 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   onChanged: (v) => setState(() => _query = v),
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Buscar comercio o nota',
-                    prefixIcon: const Icon(
-                      AppIcons.magnifyingGlass,
-                      size: 20,
-                    ),
+                    hintText: S.of(context).searchHint,
+                    prefixIcon: const Icon(AppIcons.magnifyingGlass, size: 20),
                     suffixIcon: _query.isEmpty
                         ? null
                         : IconButton(
@@ -155,13 +205,13 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
                   children: [
                     _FilterChip(
-                      label: 'Todas',
+                      label: S.of(context).all,
                       selected: _categoryId == null,
                       onTap: () => setState(() => _categoryId = null),
                     ),
                     for (final c in categories)
                       _FilterChip(
-                        label: c.name,
+                        label: c.label,
                         icon: c.icon,
                         color: c.color,
                         selected: _categoryId == c.id,
@@ -185,11 +235,13 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       ? AppIcons.funnelSimple
                       : AppIcons.receipt,
                   title: _query.isNotEmpty || _categoryId != null
-                      ? 'Nada por aquí'
-                      : 'Sin gastos en ${Fmt.monthName(month).toLowerCase()}',
+                      ? S.of(context).nothingHere
+                      : S
+                            .of(context)
+                            .noExpensesIn(Fmt.monthName(month).toLowerCase()),
                   message: _query.isNotEmpty || _categoryId != null
-                      ? 'Prueba con otro filtro o búsqueda.'
-                      : 'Toca el botón naranja para escanear tu primer recibo.',
+                      ? S.of(context).tryOtherFilter
+                      : S.of(context).tapOrange,
                 ),
               )
             else
@@ -204,7 +256,10 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       children: [
                         _DayHeader(
                           day: day,
-                          total: Fmt.money(Insights.total(list), currency: currency),
+                          total: Fmt.money(
+                            Insights.total(list),
+                            currency: currency,
+                          ),
                         ),
                         for (final e in list)
                           Dismissible(
@@ -317,19 +372,15 @@ class _FilterChip extends StatelessWidget {
           child: Row(
             children: [
               if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 15,
-                  color: selected ? AppColors.paper : color,
-                ),
+                Icon(icon, size: 15, color: selected ? AppColors.paper : color),
                 const SizedBox(width: 6),
               ],
               Text(
                 label,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: selected ? AppColors.paper : AppColors.ink,
-                    ),
+                  fontWeight: FontWeight.w600,
+                  color: selected ? AppColors.paper : AppColors.ink,
+                ),
               ),
             ],
           ),

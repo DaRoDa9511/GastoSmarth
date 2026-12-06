@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gastosmart/core/l10n/strings.dart';
 
 enum ExpenseOrigin { manual, ocr }
 
@@ -29,8 +30,9 @@ class Expense {
 
   bool get isScanned => origin == ExpenseOrigin.ocr;
 
-  String get title =>
-      (merchant?.trim().isNotEmpty ?? false) ? merchant!.trim() : 'Sin comercio';
+  String get title => (merchant?.trim().isNotEmpty ?? false)
+      ? merchant!.trim()
+      : S.current.noMerchant;
 
   Expense copyWith({
     double? amount,
@@ -40,39 +42,37 @@ class Expense {
     String? note,
     String? receiptPath,
     ExpenseOrigin? origin,
-  }) =>
-      Expense(
-        id: id,
-        amount: amount ?? this.amount,
-        spentAt: spentAt ?? this.spentAt,
-        categoryId: categoryId ?? this.categoryId,
-        merchant: merchant ?? this.merchant,
-        note: note ?? this.note,
-        receiptPath: receiptPath ?? this.receiptPath,
-        origin: origin ?? this.origin,
-      );
+  }) => Expense(
+    id: id,
+    amount: amount ?? this.amount,
+    spentAt: spentAt ?? this.spentAt,
+    categoryId: categoryId ?? this.categoryId,
+    merchant: merchant ?? this.merchant,
+    note: note ?? this.note,
+    receiptPath: receiptPath ?? this.receiptPath,
+    origin: origin ?? this.origin,
+  );
 
   factory Expense.fromJson(Map<String, dynamic> json) => Expense(
-        id: json['id'] as String,
-        amount: (json['amount'] as num).toDouble(),
-        spentAt: DateTime.parse(json['spent_at'] as String),
-        categoryId: json['category_id'] as String?,
-        merchant: json['merchant'] as String?,
-        note: json['note'] as String?,
-        receiptPath: json['receipt_path'] as String?,
-        origin: json['origin'] == 'ocr'
-            ? ExpenseOrigin.ocr
-            : ExpenseOrigin.manual,
-      );
+    id: json['id'] as String,
+    amount: (json['amount'] as num).toDouble(),
+    // La base guarda fecha y hora en UTC; se muestra en la hora local.
+    spentAt: DateTime.parse(json['spent_at'] as String).toLocal(),
+    categoryId: json['category_id'] as String?,
+    merchant: json['merchant'] as String?,
+    note: json['note'] as String?,
+    receiptPath: json['receipt_path'] as String?,
+    origin: json['origin'] == 'ocr' ? ExpenseOrigin.ocr : ExpenseOrigin.manual,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'amount': amount,
-        'spent_at': spentAt.toIso8601String().substring(0, 10),
-        'category_id': categoryId,
-        'merchant': merchant,
-        'note': note,
-        'receipt_path': receiptPath,
-        'origin': origin.name,
-      };
+    'id': id,
+    'amount': amount,
+    'spent_at': spentAt.toUtc().toIso8601String(),
+    'category_id': categoryId,
+    'merchant': merchant,
+    'note': note,
+    'receipt_path': receiptPath,
+    'origin': origin.name,
+  };
 }

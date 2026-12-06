@@ -43,16 +43,34 @@ class ExpensesController extends AsyncNotifier<List<Expense>> {
 
   /// Elimina y devuelve el gasto (para poder deshacer).
   Future<Expense?> remove(String id) async {
-    final removed = _current.where((e) => e.id == id).firstOrNull;
+    final before = _current;
+    final removed = before.where((e) => e.id == id).firstOrNull;
     state = AsyncData([
-      for (final e in _current)
+      for (final e in before)
         if (e.id != id) e,
     ]);
-    await _repo.delete(id);
+    try {
+      await _repo.delete(id);
+    } catch (_) {
+      // Si la base de datos falla, el gasto vuelve a la lista.
+      state = AsyncData(before);
+      rethrow;
+    }
     return removed;
   }
 
   Future<void> restore(Expense expense) => add(expense);
+
+  /// Borra la foto de un gasto eliminado (cuando ya no se puede deshacer).
+  Future<void> purgeReceipt(Expense expense) async {
+    final path = expense.receiptPath;
+    if (path == null) return;
+    try {
+      await _repo.deleteReceipt(path);
+    } catch (_) {
+      // Una foto huérfana no afecta al usuario.
+    }
+  }
 
   List<Expense> _sorted(List<Expense> list) =>
       list..sort((a, b) => b.spentAt.compareTo(a.spentAt));

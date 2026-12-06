@@ -5,6 +5,7 @@ import 'package:gastosmart/core/theme/app_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/errors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/category_badge.dart';
 import '../../../shared/widgets/common.dart';
@@ -13,6 +14,9 @@ import '../../../shared/widgets/receipt_image.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../categories/application/categories_controller.dart';
 import '../application/expenses_controller.dart';
+import '../data/expense.dart';
+
+import 'package:gastosmart/core/l10n/strings.dart';
 
 /// Detalle de un gasto presentado como un recibo impreso.
 class ExpenseDetailPage extends ConsumerWidget {
@@ -24,33 +28,44 @@ class ExpenseDetailPage extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('¿Eliminar este gasto?'),
-        content: const Text('Podrás deshacerlo justo después.'),
+        title: Text(S.of(context).deleteExpenseQ),
+        content: Text(S.of(context).canUndoAfter),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: Text(S.of(context).cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.tomato),
-            child: const Text('Eliminar'),
+            child: Text(S.of(context).delete),
           ),
         ],
       ),
     );
     if (ok != true || !context.mounted) return;
     final ctrl = ref.read(expensesControllerProvider.notifier);
-    final removed = await ctrl.remove(expenseId);
+    final Expense? removed;
+    try {
+      removed = await ctrl.remove(expenseId);
+    } catch (err) {
+      if (context.mounted) showAppSnack(context, friendlyError(err));
+      return;
+    }
     if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     context.pop();
     if (removed != null) {
-      showAppSnack(
-        context,
-        'Gasto eliminado',
-        actionLabel: 'Deshacer',
-        onAction: () => ctrl.restore(removed),
-      );
+      showAppSnackOn(
+        messenger,
+        S.of(context).expenseDeleted,
+        actionLabel: S.of(context).undo,
+        onAction: () => ctrl.restore(removed!).catchError((Object err) {
+          showAppSnackOn(messenger, friendlyError(err));
+        }),
+      ).closed.then((reason) {
+        if (reason != SnackBarClosedReason.action) ctrl.purgeReceipt(removed!);
+      });
     }
   }
 
@@ -62,10 +77,10 @@ class ExpenseDetailPage extends ConsumerWidget {
     if (expense == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const EmptyState(
+        body: EmptyState(
           icon: AppIcons.question,
-          title: 'Gasto no encontrado',
-          message: 'Puede que haya sido eliminado.',
+          title: S.of(context).expenseNotFound,
+          message: S.of(context).maybeDeleted,
         ),
       );
     }
@@ -82,7 +97,7 @@ class ExpenseDetailPage extends ConsumerWidget {
         ),
         actions: [
           IconButton(
-            tooltip: 'Eliminar',
+            tooltip: S.of(context).delete,
             icon: const Icon(AppIcons.trash, color: AppColors.tomato),
             onPressed: () => _confirmDelete(context, ref),
           ),
@@ -114,51 +129,68 @@ class ExpenseDetailPage extends ConsumerWidget {
                     ),
                     const DashedDivider(height: 36),
                     ReceiptRow(
-                      label: 'Categoría',
-                      value: category?.name ?? 'Sin categoría',
+                      label: S.of(context).category,
+                      value: category?.label ?? S.of(context).noCategory,
                     ),
-                    ReceiptRow(label: 'Fecha', value: Fmt.date(expense.spentAt)),
-                    ReceiptRow(label: 'Hora', value: Fmt.time(expense.spentAt)),
                     ReceiptRow(
-                      label: 'Registro',
-                      value: expense.isScanned ? 'Foto del recibo' : 'Manual',
+                      label: S.of(context).date,
+                      value: Fmt.date(expense.spentAt),
+                    ),
+                    ReceiptRow(
+                      label: S.of(context).time,
+                      value: Fmt.time(expense.spentAt),
+                    ),
+                    ReceiptRow(
+                      label: S.of(context).origin,
+                      value: expense.isScanned
+                          ? S.of(context).receiptPhoto
+                          : S.of(context).manual,
                     ),
                     if (expense.note?.isNotEmpty ?? false)
                       ReceiptRow(
-                        label: 'Nota',
+                        label: S.of(context).note,
                         value: expense.note!,
                         valueStyle: Theme.of(context).textTheme.bodyMedium,
                       ),
                     const DashedDivider(height: 36),
                     Row(
                       children: [
-                        Text('TOTAL', style: AppTypography.label(color: AppColors.ink)),
+                        Text(
+                          S.of(context).total,
+                          style: AppTypography.label(color: AppColors.ink),
+                        ),
                         const Spacer(),
                         Text(
                           Fmt.money(expense.amount, currency: currency),
-                          style: AppTypography.money(size: 28, weight: FontWeight.w700),
+                          style: AppTypography.money(
+                            size: 28,
+                            weight: FontWeight.w700,
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      '*** GRACIAS POR REGISTRAR ***',
+                      S.of(context).thanks,
                       style: AppTypography.label(color: AppColors.inkFaint),
                     ),
                   ],
                 ),
                 if (expense.isScanned)
-                  const Positioned(
+                  Positioned(
                     top: -8,
                     right: -6,
-                    child: InkStamp(text: 'Escaneado', angle: 0.2),
+                    child: InkStamp(
+                      text: S.of(context).stampScanned,
+                      angle: 0.2,
+                    ),
                   ),
               ],
             ),
           ),
           if (expense.receiptPath != null) ...[
             const SizedBox(height: 24),
-            const FieldLabel('Foto del recibo'),
+            FieldLabel(S.of(context).receiptPhoto),
             ClipRRect(
               borderRadius: BorderRadius.circular(18),
               child: AspectRatio(
@@ -174,7 +206,7 @@ class ExpenseDetailPage extends ConsumerWidget {
         child: FilledButton.icon(
           onPressed: () => context.push('/expense/${expense.id}/edit'),
           icon: const Icon(AppIcons.pencilSimpleBold, size: 18),
-          label: const Text('Editar gasto'),
+          label: Text(S.of(context).editExpense),
         ),
       ),
     );
