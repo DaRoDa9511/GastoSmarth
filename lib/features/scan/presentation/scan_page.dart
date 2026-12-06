@@ -7,14 +7,18 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gastosmart/core/theme/app_icons.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/errors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/receipt_image.dart';
 import '../data/scan_repository.dart';
 
+import 'package:gastosmart/core/l10n/strings.dart';
+
 final scanRepositoryProvider = Provider<ScanRepository>(
-  (ref) => MockScanRepository(),
+  (ref) => Env.useMockData ? MockScanRepository() : SupabaseScanRepository(),
 );
 
 /// Escanear un recibo: elegir foto → la IA la lee → confirmar en el formulario.
@@ -40,14 +44,17 @@ class _ScanPageState extends ConsumerState<ScanPage> {
       );
       if (file == null || !mounted) return;
       setState(() => _imagePath = file.path);
-      final result = await ref.read(scanRepositoryProvider).analyze(file.path);
+      final result = await ref.read(scanRepositoryProvider).analyze(file);
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       context.pushReplacement('/expense/new', extra: result);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _imagePath = null);
-      showAppSnack(context, 'No pudimos leer la foto. Prueba de nuevo.');
+      showAppSnack(
+        context,
+        friendlyError(e, fallback: S.of(context).uploadFailed),
+      );
     }
   }
 
@@ -61,12 +68,12 @@ class _ScanPageState extends ConsumerState<ScanPage> {
           backgroundColor: AppColors.ink,
           foregroundColor: AppColors.paper,
           leading: IconButton(
-            tooltip: 'Cerrar',
+            tooltip: S.of(context).close,
             icon: const Icon(AppIcons.xBold),
             onPressed: _analyzing ? null : () => context.pop(),
           ),
           title: Text(
-            'Escanear recibo',
+            S.of(context).scanReceipt,
             style: AppTypography.title(size: 18, color: AppColors.paper),
           ),
         ),
@@ -118,9 +125,7 @@ class _Actions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tipStyle = Theme.of(context)
-        .textTheme
-        .bodySmall
+    final tipStyle = Theme.of(context).textTheme.bodySmall
         ?.copyWith(color: AppColors.inkFaint);
     return Column(
       key: const ValueKey('actions'),
@@ -130,15 +135,19 @@ class _Actions extends StatelessWidget {
           children: [
             const Icon(AppIcons.sun, size: 14, color: AppColors.inkFaint),
             const SizedBox(width: 4),
-            Text('Buena luz', style: tipStyle),
+            Text(S.of(context).goodLight, style: tipStyle),
             const SizedBox(width: 14),
-            const Icon(AppIcons.frameCorners, size: 14, color: AppColors.inkFaint),
+            const Icon(
+              AppIcons.frameCorners,
+              size: 14,
+              color: AppColors.inkFaint,
+            ),
             const SizedBox(width: 4),
-            Text('Recibo completo', style: tipStyle),
+            Text(S.of(context).fullReceipt, style: tipStyle),
             const SizedBox(width: 14),
             const Icon(AppIcons.handPalm, size: 14, color: AppColors.inkFaint),
             const SizedBox(width: 4),
-            Text('Sin moverlo', style: tipStyle),
+            Text(S.of(context).holdStill, style: tipStyle),
           ],
         ),
         const SizedBox(height: 18),
@@ -149,7 +158,7 @@ class _Actions extends StatelessWidget {
             foregroundColor: AppColors.card,
           ),
           icon: const Icon(AppIcons.cameraBold, size: 20),
-          label: const Text('Tomar foto'),
+          label: Text(S.of(context).takePhoto),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
@@ -159,12 +168,12 @@ class _Actions extends StatelessWidget {
             side: const BorderSide(color: AppColors.inkSoft),
           ),
           icon: const Icon(AppIcons.image, size: 20),
-          label: const Text('Elegir de la galería'),
+          label: Text(S.of(context).pickGallery),
         ),
         TextButton(
           onPressed: onManual,
           style: TextButton.styleFrom(foregroundColor: AppColors.inkFaint),
-          child: const Text('¿Sin recibo? Escríbelo a mano'),
+          child: Text(S.of(context).noReceipt),
         ),
       ],
     );
@@ -213,7 +222,8 @@ class _ViewfinderState extends State<_Viewfinder>
             AnimatedBuilder(
               animation: _ctrl,
               builder: (context, _) {
-                final y = 16 +
+                final y =
+                    16 +
                     (box.maxHeight - 32) *
                         Curves.easeInOut.transform(_ctrl.value);
                 return Positioned(
@@ -250,31 +260,33 @@ class _ReceiptGhost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget bar(double w) => Container(
-          width: w,
-          height: 7,
-          margin: const EdgeInsets.symmetric(vertical: 5),
-          decoration: BoxDecoration(
-            color: AppColors.inkSoft.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(4),
-          ),
-        );
+      width: w,
+      height: 7,
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.inkSoft.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(4),
+      ),
+    );
     return ColoredBox(
       color: const Color(0xFF26241F),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(AppIcons.receiptThin, size: 64, color: AppColors.inkSoft),
+            const Icon(
+              AppIcons.receiptThin,
+              size: 64,
+              color: AppColors.inkSoft,
+            ),
             const SizedBox(height: 18),
             bar(120),
             bar(90),
             bar(140),
             const SizedBox(height: 18),
             Text(
-              'Encuadra el recibo aquí',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
+              S.of(context).frameReceipt,
+              style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: AppColors.inkFaint),
             ),
           ],
@@ -297,11 +309,32 @@ class _CornersPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     canvas
-      ..drawPath(Path()..moveTo(i, i + l)..lineTo(i, i)..lineTo(i + l, i), p)
-      ..drawPath(Path()..moveTo(w - i - l, i)..lineTo(w - i, i)..lineTo(w - i, i + l), p)
-      ..drawPath(Path()..moveTo(i, h - i - l)..lineTo(i, h - i)..lineTo(i + l, h - i), p)
       ..drawPath(
-        Path()..moveTo(w - i - l, h - i)..lineTo(w - i, h - i)..lineTo(w - i, h - i - l),
+        Path()
+          ..moveTo(i, i + l)
+          ..lineTo(i, i)
+          ..lineTo(i + l, i),
+        p,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(w - i - l, i)
+          ..lineTo(w - i, i)
+          ..lineTo(w - i, i + l),
+        p,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(i, h - i - l)
+          ..lineTo(i, h - i)
+          ..lineTo(i + l, h - i),
+        p,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(w - i - l, h - i)
+          ..lineTo(w - i, h - i)
+          ..lineTo(w - i, h - i - l),
         p,
       );
   }
@@ -319,12 +352,7 @@ class _AnalyzingText extends StatefulWidget {
 }
 
 class _AnalyzingTextState extends State<_AnalyzingText> {
-  static const _steps = [
-    'Leyendo el recibo…',
-    'Buscando el total…',
-    'Identificando el comercio…',
-    'Eligiendo la categoría…',
-  ];
+  List<String> get _steps => S.current.scanSteps;
   int _i = 0;
   late final Timer _timer = Timer.periodic(
     const Duration(milliseconds: 750),
@@ -367,10 +395,8 @@ class _AnalyzingTextState extends State<_AnalyzingText> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Solo toma unos segundos',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
+            S.of(context).fewSeconds,
+            style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: AppColors.inkFaint),
           ),
         ],

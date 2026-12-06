@@ -54,3 +54,6 @@ supabase/.temp/
 
 # Credenciales locales de Supabase (copia de env.example.json)
 env.json
+
+# Datos locales de prueba (no se suben)
+*.local.txt

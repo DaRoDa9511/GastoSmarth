@@ -5,6 +5,7 @@ create table public.profiles (
   id          uuid primary key references auth.users on delete cascade,
   full_name   text,
   currency    text not null default 'COP',
+  language    text check (language in ('es', 'en')),  -- null = idioma del teléfono
   created_at  timestamptz not null default now()
 );
 

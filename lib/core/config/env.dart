@@ -9,6 +9,5 @@ abstract final class Env {
   static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
   /// Mientras no haya credenciales, la app usa datos de ejemplo en memoria.
-  static bool get useMockData =>
-      supabaseUrl.isEmpty || supabaseAnonKey.isEmpty;
+  static bool get useMockData => supabaseUrl.isEmpty || supabaseAnonKey.isEmpty;
 }
