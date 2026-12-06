@@ -23,7 +23,7 @@ Proyecto final de Programación Móvil II, pensado también como **pieza de port
 5. **Commits pequeños en español**, con formato *Conventional Commits*: `feat: ...`, `fix: ...`, `chore: ...`, `docs: ...`, `refactor: ...`.
 6. **Una rama por tarjeta de Trello** (`feat/login`, `feat/scan-receipt`, ...) y merge a `main` mediante pull request revisado por el otro integrante.
 7. Antes de cada commit corre `flutter analyze` y `flutter test`; deben pasar sin errores.
-8. Los textos de la UI van en **español**. Los nombres de código (clases, variables, tablas) van en **inglés**.
+8. La UI está en **español e inglés**: todos los textos van en `lib/core/l10n/strings.dart` (nunca escritos directo en los widgets). Los nombres de código (clases, variables, tablas) van en **inglés**.
 9. Si algo del plan no está claro o contradice el código existente, **pregunta** antes de inventar.
 
 ## 3. Alcance del MVP
@@ -81,10 +81,12 @@ lib/
     profile/     presentation/ (profile_page)
   shared/widgets/               # receipt (zigzag, línea punteada, sello), logo, badges, estados vacíos
 supabase/
-  migrations/                   # SQL versionado (pendiente)
+  schema.sql                    # base propia de GastoSmart (sin prefijo)
+  schema_compartido.sql         # base compartida: tablas gs_*, bucket gs-receipts (la que usamos)
   functions/
-    scan-receipt/index.ts       # pendiente
-    assistant-chat/index.ts     # pendiente
+    _gs/llm.ts                  # cliente de IA común (Gemini o Claude)
+    gs-scan-receipt/index.ts    # lee la foto del recibo
+    gs-assistant-chat/index.ts  # asistente con los gastos del usuario
 test/logic_test.dart            # formato, cálculos y asistente simulado
 ```
 
@@ -161,7 +163,7 @@ create table chat_messages (
 ### `assistant-chat`
 - **Entrada:** `{ "message": "..." }`.
 - Arma el contexto con datos del usuario: totales por categoría de los últimos 3 meses y sus últimos 30 gastos. Nunca envía datos de otros usuarios.
-- Prompt de sistema: asistente de finanzas personales que responde en español, breve, con cifras en la moneda del usuario, y que dice "no tengo ese dato" si no está en el contexto.
+- Prompt de sistema: asistente de finanzas personales que responde en el idioma de la app (español o inglés), breve, con cifras en la moneda del usuario, y que dice "no tengo ese dato" si no está en el contexto.
 - Guarda el mensaje del usuario y la respuesta en `chat_messages`.
 
 ## 8. Pantallas
@@ -173,7 +175,7 @@ create table chat_messages (
 5. Formulario de gasto (crear/editar).
 6. Escanear → vista previa → "Analizando..." → formulario de confirmación prellenado.
 7. Chat del asistente con sugerencias rápidas ("¿Cuánto gasté este mes?", "¿En qué gasto más?").
-8. Perfil: nombre, moneda, gestionar categorías, cerrar sesión.
+8. Perfil: nombre, moneda, idioma, gestionar categorías, cerrar sesión.
 
 ## 9. Fases y entregables
 
