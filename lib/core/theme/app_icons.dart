@@ -36,6 +36,10 @@ abstract final class AppIcons {
   static const handPalm = LucideIcons.hand;
   static const image = LucideIcons.image;
   static const imageBroken = LucideIcons.imageOff;
+  static const mapPin = LucideIcons.mapPin;
+  static const wifiOff = LucideIcons.wifiOff;
+  static const mapTrifold = LucideIcons.map;
+  static const crosshair = LucideIcons.locateFixed;
 
   // Categorías
   static const forkKnife = LucideIcons.utensils;

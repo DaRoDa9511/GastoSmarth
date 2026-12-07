@@ -2,14 +2,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/config/env.dart';
+import '../../../core/supabase/supabase_client.dart';
 import '../../auth/application/auth_controller.dart';
+import '../data/cached_category_repository.dart';
 import '../data/category.dart';
 import '../data/category_repository.dart';
 import '../data/supabase_category_repository.dart';
 
 final categoryRepositoryProvider = Provider<CategoryRepository>(
-  (ref) =>
-      Env.useMockData ? MockCategoryRepository() : SupabaseCategoryRepository(),
+  (ref) => Env.useMockData
+      ? MockCategoryRepository()
+      : CachedCategoryRepository(
+          SupabaseCategoryRepository(),
+          userId: () => supabase.auth.currentUser?.id,
+        ),
 );
 
 final categoriesControllerProvider =

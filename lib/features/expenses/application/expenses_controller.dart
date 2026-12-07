@@ -1,15 +1,38 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
+import '../../../core/local/local_db.dart';
+import '../../../core/local/offline.dart';
+import '../../../core/supabase/supabase_client.dart';
 import '../../auth/application/auth_controller.dart';
+import '../data/cached_expense_repository.dart';
 import '../data/expense.dart';
 import '../data/expense_repository.dart';
 import '../data/supabase_expense_repository.dart';
 
 final expenseRepositoryProvider = Provider<ExpenseRepository>(
-  (ref) =>
-      Env.useMockData ? MockExpenseRepository() : SupabaseExpenseRepository(),
+  (ref) => Env.useMockData
+      ? MockExpenseRepository()
+      : CachedExpenseRepository(
+          SupabaseExpenseRepository(),
+          userId: () => supabase.auth.currentUser?.id,
+          onOffline: (offline) => Future.microtask(
+            () => ref.read(offlineProvider.notifier).set(offline),
+          ),
+        ),
 );
+
+/// Comercios más usados, calculados con SQL sobre la base local.
+final frequentMerchantsProvider = FutureProvider<List<String>>((ref) async {
+  ref.watch(expensesControllerProvider);
+  final user = ref.watch(authControllerProvider).value;
+  if (user == null || Env.useMockData) return const [];
+  try {
+    return await LocalDb.frequentMerchants(user.id);
+  } catch (_) {
+    return const [];
+  }
+});
 
 /// Todos los gastos del usuario, del más reciente al más antiguo.
 final expensesControllerProvider =

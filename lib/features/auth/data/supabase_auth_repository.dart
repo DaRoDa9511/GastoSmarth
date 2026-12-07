@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../../../core/local/local_db.dart';
 import '../../../core/supabase/db_tables.dart';
 import '../../../core/supabase/supabase_client.dart';
 import 'auth_repository.dart';
@@ -19,10 +20,24 @@ class SupabaseAuthRepository implements AuthRepository {
     if (user == null) return null;
     try {
       return await _loadProfile(user);
-    } catch (_) {
+    } on sb.AuthException {
       // Sesión guardada pero inválida (p. ej. usuario borrado): se cierra.
       await supabase.auth.signOut();
       return null;
+    } on sb.PostgrestException {
+      await supabase.auth.signOut();
+      return null;
+    } catch (_) {
+      // Sin conexión: se abre con el perfil guardado en el teléfono.
+      final cached = await _cachedProfile(user.id);
+      return cached ??
+          UserProfile(
+            id: user.id,
+            email: user.email ?? '',
+            fullName:
+                (user.userMetadata?['full_name'] as String?) ??
+                S.current.defaultUserName,
+          );
     }
   }
 
@@ -77,6 +92,7 @@ class SupabaseAuthRepository implements AuthRepository {
           'language': profile.language,
         })
         .eq('id', profile.id);
+    await _keepCopy(profile);
     return profile;
   }
 
@@ -91,7 +107,7 @@ class SupabaseAuthRepository implements AuthRepository {
         .maybeSingle();
     final metaName = user.userMetadata?['full_name'] as String?;
     final name = (row?['full_name'] as String?)?.trim();
-    return UserProfile(
+    final profile = UserProfile(
       id: user.id,
       email: user.email ?? '',
       fullName: (name?.isNotEmpty ?? false)
@@ -100,6 +116,24 @@ class SupabaseAuthRepository implements AuthRepository {
       currency: (row?['currency'] as String?) ?? 'COP',
       language: row?['language'] as String?,
     );
+    await _keepCopy(profile);
+    return profile;
+  }
+
+  Future<UserProfile?> _cachedProfile(String id) async {
+    try {
+      return await LocalDb.profile(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _keepCopy(UserProfile p) async {
+    try {
+      await LocalDb.saveProfile(p);
+    } catch (_) {
+      // La copia local es opcional.
+    }
   }
 
   String _translate(sb.AuthException e) {

@@ -14,15 +14,17 @@ Proyecto final de Programación Móvil II.
 - Asistente conversacional que responde con los datos del usuario (guarda el historial)
 - Extractos en PDF y CSV (Excel) de lo que esté filtrado en Gastos
 - 19 monedas (17 de Latinoamérica, USD y EUR), cada una con su símbolo y separadores
+- Mapa OpenStreetMap: cada gasto puede guardar dónde se hizo (tocando el mapa o con el GPS) y hay un mapa con todos los gastos del mes
+- Base local SQLite: copia offline de gastos, categorías y perfil; sin internet la app sigue mostrando los datos, y sugiere los comercios frecuentes
 - Español e inglés: se elige en Perfil (por defecto, el idioma del teléfono); también cambia el idioma del asistente
 
 ## Stack
 
-Flutter · Riverpod · go_router · Supabase (PostgreSQL, Auth, Storage, Edge Functions) · fl_chart · IA con visión
+Flutter · Riverpod · go_router · Supabase (PostgreSQL, Auth, Storage, Edge Functions) · SQLite (sqflite) · flutter_map (OpenStreetMap) · fl_chart · IA con visión
 
 ## Estado actual
 
-La app funciona completa con Supabase: **inicio de sesión, gastos, categorías, perfil, fotos de recibos (Storage), escaneo con IA y asistente con IA**. Sin credenciales usa **datos de ejemplo en memoria**. Ver [PLAN.md](PLAN.md).
+La app funciona completa con Supabase: **inicio de sesión, gastos, categorías, perfil, fotos de recibos (Supabase Storage), escaneo con IA, asistente con IA, mapa OSM y copia local SQLite**. Sin credenciales usa **datos de ejemplo en memoria**. Ver [PLAN.md](PLAN.md).
 
 ## Base de datos
 
@@ -49,7 +51,7 @@ flutter run
 Con Supabase:
 
 1. Copia `env.example.json` como `env.json` (este archivo no se sube a GitHub).
-2. Pon la **Project URL** y la **publishable key** (Supabase → Project Settings → API Keys).
+2. Pon la **Project URL**, la **publishable key** (Supabase → Project Settings → API Keys) y `"DB_PREFIX": "gs_"`. Los campos de Cloudinary se dejan vacíos: las fotos se guardan en Supabase Storage.
 3. Ejecuta:
 
 ```bash

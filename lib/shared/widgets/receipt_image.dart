@@ -1,3 +1,5 @@
+import '../../core/cloud/cloudinary.dart';
+
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -35,7 +37,11 @@ class ReceiptImage extends StatelessWidget {
     }
     final isRemote = kIsWeb || path.startsWith('http');
     return isRemote
-        ? Image.network(path, fit: fit, errorBuilder: _error)
+        ? Image.network(
+            Cloudinary.optimized(path),
+            fit: fit,
+            errorBuilder: _error,
+          )
         : Image.file(File(path), fit: fit, errorBuilder: _error);
   }
 

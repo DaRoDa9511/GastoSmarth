@@ -247,6 +247,45 @@ class S {
   );
   String get receiptWord => _t('recibo', 'receipt');
 
+  // ── Ubicación y mapa ───────────────────────────────────────────
+  String get location => _t('Ubicación', 'Location');
+  String get locationOptional =>
+      _t('Ubicación (opcional)', 'Location (optional)');
+  String get tapMapToPlace => _t(
+    'Toca el mapa para marcar dónde fue.',
+    'Tap the map to mark where it was.',
+  );
+  String get useMyLocation => _t('Usar mi ubicación', 'Use my location');
+  String get removeLocation => _t('Quitar', 'Remove');
+  String get locationDisabled => _t(
+    'Activa la ubicación del teléfono e intenta de nuevo.',
+    "Turn on your phone's location and try again.",
+  );
+  String get locationDenied => _t(
+    'Sin permiso de ubicación. Puedes marcar el lugar tocando el mapa.',
+    'No location permission. You can mark the place by tapping the map.',
+  );
+  String get locationUnavailable => _t(
+    'No pudimos obtener tu ubicación. Marca el lugar en el mapa.',
+    "We couldn't get your location. Mark the place on the map.",
+  );
+  String get offlineBanner => _t(
+    'Sin conexión · mostrando la copia guardada en el teléfono',
+    'Offline · showing the copy saved on this phone',
+  );
+  String get frequentMerchants => _t('Frecuentes', 'Frequent');
+  String get expensesMap => _t('Mapa de gastos', 'Expense map');
+  String get noLocatedExpenses =>
+      _t('Sin gastos en el mapa', 'No expenses on the map');
+  String get noLocatedExpensesBody => _t(
+    'Al registrar un gasto, marca dónde fue y aparecerá aquí.',
+    'When you log an expense, mark where it was and it will show up here.',
+  );
+  String locatedCount(int n, int total) => _t(
+    '$n de $total gastos tienen ubicación',
+    '$n of $total expenses have a location',
+  );
+
   // ── Extractos ──────────────────────────────────────────────────
   String get pdfSubtitle =>
       _t('Para ver, imprimir o guardar', 'To view, print or save');

@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_map/flutter_map.dart' show MapController;
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gastosmart/core/theme/app_icons.dart';
 import 'package:uuid/uuid.dart';
@@ -10,7 +12,9 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/amount_input_formatter.dart';
 import '../../../core/utils/currencies.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/location.dart';
 import '../../../shared/widgets/common.dart';
+import '../../../shared/widgets/osm_map.dart';
 import '../../../shared/widgets/receipt.dart';
 import '../../../shared/widgets/receipt_image.dart';
 import '../../auth/application/auth_controller.dart';
@@ -43,6 +47,9 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
   late final TextEditingController _note;
   late DateTime _date;
   String? _categoryId;
+  LatLng? _location;
+  bool _locating = false;
+  final _mapController = MapController();
   bool _saving = false;
   bool _triedSave = false;
   bool _saved = false;
@@ -70,6 +77,9 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
     _note = TextEditingController(text: e?.note ?? '');
     _date = e?.spentAt ?? s?.date ?? DateTime.now();
     _categoryId = e?.categoryId ?? s?.categoryId;
+    if (e != null && e.hasLocation) {
+      _location = LatLng(e.latitude!, e.longitude!);
+    }
   }
 
   @override
@@ -100,6 +110,26 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
     if (picked != null) setState(() => _date = picked);
   }
 
+  Future<void> _useMyLocation() async {
+    setState(() => _locating = true);
+    try {
+      final here = await DeviceLocation.current();
+      if (!mounted) return;
+      setState(() => _location = here);
+      _mapController.move(here, 16);
+    } on LocationException catch (e) {
+      if (!mounted) return;
+      final s = S.of(context);
+      showAppSnack(context, switch (e.problem) {
+        LocationProblem.disabled => s.locationDisabled,
+        LocationProblem.denied => s.locationDenied,
+        LocationProblem.unavailable => s.locationUnavailable,
+      });
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
   Future<void> _save() async {
     setState(() => _triedSave = true);
     if (_amountValue <= 0 || _categoryId == null) {
@@ -127,6 +157,8 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
       merchant: merchant.isEmpty ? null : merchant,
       note: note.isEmpty ? null : note,
       receiptPath: base?.receiptPath ?? widget.scan?.receiptPath,
+      latitude: _location?.latitude,
+      longitude: _location?.longitude,
       origin:
           base?.origin ??
           (_isScan && !widget.scan!.aiFailed
@@ -203,7 +235,13 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
               hintText: S.of(context).whereWasIt,
               prefixIcon: Icon(AppIcons.storefront, size: 20),
             ),
+            onChanged: (_) => setState(() {}),
           ),
+          if (!_isEdit && _merchant.text.trim().isEmpty)
+            _FrequentMerchants(
+              merchants: ref.watch(frequentMerchantsProvider).value ?? const [],
+              onPick: (m) => setState(() => _merchant.text = m),
+            ),
           const SizedBox(height: 18),
           FieldLabel(S.of(context).date),
           InkWell(
@@ -225,6 +263,20 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(hintText: S.of(context).noteHint),
+          ),
+          const SizedBox(height: 22),
+          FieldLabel(S.of(context).locationOptional),
+          _LocationPicker(
+            location: _location,
+            controller: _mapController,
+            locating: _locating,
+            color: categories
+                .where((c) => c.id == _categoryId)
+                .map((c) => c.color)
+                .firstOrNull,
+            onPick: (p) => setState(() => _location = p),
+            onUseMine: _useMyLocation,
+            onClear: () => setState(() => _location = null),
           ),
         ],
       ),
@@ -463,6 +515,120 @@ class _ScanBanner extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mini mapa OSM: tocar marca el lugar del gasto.
+class _LocationPicker extends StatelessWidget {
+  const _LocationPicker({
+    required this.location,
+    required this.controller,
+    required this.locating,
+    required this.color,
+    required this.onPick,
+    required this.onUseMine,
+    required this.onClear,
+  });
+
+  final LatLng? location;
+  final MapController controller;
+  final bool locating;
+  final Color? color;
+  final ValueChanged<LatLng> onPick;
+  final VoidCallback onUseMine;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final here = location;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            height: 190,
+            child: OsmMap(
+              controller: controller,
+              center: here ?? OsmMap.latinAmerica,
+              zoom: here == null ? 3 : 16,
+              onTap: onPick,
+              pins: [
+                if (here != null)
+                  MapPin(
+                    point: here,
+                    color: color ?? AppColors.tomato,
+                    icon: AppIcons.mapPin,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          s.tapMapToPlace,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: AppColors.inkFaint),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              onPressed: locating ? null : onUseMine,
+              icon: locating
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(AppIcons.crosshair, size: 18),
+              label: Text(s.useMyLocation),
+            ),
+            if (here != null)
+              TextButton.icon(
+                onPressed: onClear,
+                icon: const Icon(AppIcons.trash, size: 18),
+                label: Text(s.removeLocation),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Sugerencias de comercios frecuentes (consulta SQL a la base local).
+class _FrequentMerchants extends StatelessWidget {
+  const _FrequentMerchants({required this.merchants, required this.onPick});
+
+  final List<String> merchants;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    if (merchants.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            S.of(context).frequentMerchants.toUpperCase(),
+            style: AppTypography.label(),
+          ),
+          for (final m in merchants)
+            ActionChip(
+              label: Text(m),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => onPick(m),
+            ),
         ],
       ),
     );

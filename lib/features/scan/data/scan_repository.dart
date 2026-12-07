@@ -1,9 +1,11 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/cloud/cloudinary.dart';
 import '../../../core/supabase/db_tables.dart';
 import '../../../core/supabase/supabase_client.dart';
 
@@ -77,6 +79,10 @@ class MockScanRepository implements ScanRepository {
 }
 
 /// Sube la foto al bucket de recibos y la Edge Function la lee con IA.
+///
+/// Con Cloudinary configurado, la foto definitiva se guarda en Cloudinary
+/// (su URL va en `receipt_path`) y la copia de Supabase Storage solo se usa
+/// mientras la IA la lee; después se borra.
 class SupabaseScanRepository implements ScanRepository {
   static const _uuid = Uuid();
 
@@ -96,34 +102,79 @@ class SupabaseScanRepository implements ScanRepository {
           fileOptions: FileOptions(contentType: contentType),
         );
 
+    // La IA y la subida a Cloudinary van en paralelo.
+    final (data, cloudUrl) = await (
+      _readWithAi(path),
+      _toCloudinary(bytes, '${_uuid.v4()}.$ext', userId),
+    ).wait;
+    var finalPath = path;
+    if (cloudUrl != null) {
+      finalPath = cloudUrl;
+      await _removeFromStorage(path);
+    }
+    if (data == null) {
+      // La foto ya quedó guardada: se sigue al formulario para llenarlo a mano.
+      return ScanResult(
+        imagePath: file.path,
+        storagePath: finalPath,
+        aiFailed: true,
+      );
+    }
+    return ScanResult(
+      merchant: data['merchant'] as String?,
+      date: parseReceiptDate(data['date'] as String?),
+      total: (data['total'] as num?)?.toDouble(),
+      categoryId: data['category_id'] as String?,
+      imagePath: file.path,
+      storagePath: finalPath,
+    );
+  }
+
+  Future<Map<String, dynamic>?> _readWithAi(String path) async {
     try {
       final res = await supabase.functions.invoke(
         Db.scanFunction,
         body: {'path': path},
       );
-      final data = Map<String, dynamic>.from(res.data as Map);
-      return ScanResult(
-        merchant: data['merchant'] as String?,
-        date: parseReceiptDate(data['date'] as String?),
-        total: (data['total'] as num?)?.toDouble(),
-        categoryId: data['category_id'] as String?,
-        imagePath: file.path,
-        storagePath: path,
-      );
+      return Map<String, dynamic>.from(res.data as Map);
     } on FunctionException {
-      // La foto ya quedó guardada: se sigue al formulario para llenarlo a mano.
-      return ScanResult(
-        imagePath: file.path,
-        storagePath: path,
-        aiFailed: true,
+      return null;
+    }
+  }
+
+  /// URL de Cloudinary, o null si no está configurado o falló (entonces la
+  /// foto se queda en Supabase Storage).
+  Future<String?> _toCloudinary(
+    Uint8List bytes,
+    String fileName,
+    String userId,
+  ) async {
+    if (!Cloudinary.enabled) return null;
+    try {
+      return await Cloudinary.uploadImage(
+        bytes,
+        fileName: fileName,
+        folder: 'gastosmart/$userId',
       );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _removeFromStorage(String path) async {
+    try {
+      await supabase.storage.from(Db.receiptsBucket).remove([path]);
+    } catch (_) {
+      // Queda huérfana en Storage, pero no afecta al usuario.
     }
   }
 
   @override
   Future<void> discard(ScanResult scan) async {
     final path = scan.storagePath;
-    if (path == null) return;
+    // Las fotos de Cloudinary solo se pueden borrar con el API secret, que
+    // no está en la app: se quedan en la carpeta del usuario.
+    if (path == null || Cloudinary.isCloudinaryUrl(path)) return;
     try {
       await supabase.storage.from(Db.receiptsBucket).remove([path]);
     } catch (_) {
