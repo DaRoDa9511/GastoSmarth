@@ -58,6 +58,8 @@ Con Supabase:
 flutter run --dart-define-from-file=env.json
 ```
 
+Para el colaborador: ver [GUIA_COLABORADOR.md](GUIA_COLABORADOR.md).
+
 ## Pruebas
 
 ```bash
