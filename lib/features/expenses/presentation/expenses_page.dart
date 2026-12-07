@@ -125,6 +125,17 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       ),
                     ),
                     IconButton.outlined(
+                      tooltip: S.of(context).expensesMap,
+                      style: IconButton.styleFrom(
+                        foregroundColor: AppColors.ink,
+                        side: const BorderSide(color: AppColors.line),
+                        fixedSize: const Size(46, 46),
+                      ),
+                      onPressed: () => context.push('/map'),
+                      icon: const Icon(AppIcons.mapTrifold, size: 20),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.outlined(
                       tooltip: S.of(context).exportStatement,
                       style: IconButton.styleFrom(
                         foregroundColor: AppColors.ink,

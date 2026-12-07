@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gastosmart/core/theme/app_icons.dart';
 
@@ -9,6 +10,7 @@ import '../../../core/utils/errors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/category_badge.dart';
 import '../../../shared/widgets/common.dart';
+import '../../../shared/widgets/osm_map.dart';
 import '../../../shared/widgets/receipt.dart';
 import '../../../shared/widgets/receipt_image.dart';
 import '../../auth/application/auth_controller.dart';
@@ -188,6 +190,27 @@ class ExpenseDetailPage extends ConsumerWidget {
               ],
             ),
           ),
+          if (expense.hasLocation) ...[
+            const SizedBox(height: 24),
+            FieldLabel(S.of(context).location),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: SizedBox(
+                height: 200,
+                child: OsmMap(
+                  center: LatLng(expense.latitude!, expense.longitude!),
+                  zoom: 16,
+                  pins: [
+                    MapPin(
+                      point: LatLng(expense.latitude!, expense.longitude!),
+                      color: category?.color ?? AppColors.tomato,
+                      icon: category?.icon ?? AppIcons.mapPin,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (expense.receiptPath != null) ...[
             const SizedBox(height: 24),
             FieldLabel(S.of(context).receiptPhoto),

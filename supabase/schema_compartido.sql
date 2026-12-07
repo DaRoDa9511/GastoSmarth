@@ -37,6 +37,8 @@ create table public.gs_expenses (
   note          text,
   receipt_path  text,
   origin        text not null default 'manual' check (origin in ('manual','ocr')),
+  latitude      double precision check (latitude between -90 and 90),     -- dónde fue el gasto
+  longitude     double precision check (longitude between -180 and 180),
   created_at    timestamptz not null default now()
 );
 create index gs_expenses_user_spent_idx on public.gs_expenses (user_id, spent_at desc);

@@ -66,6 +66,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>GastoSmart usa tu ubicación para marcar dónde hiciste un gasto.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>GastoSmart usa la cámara para tomar la foto de tus recibos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

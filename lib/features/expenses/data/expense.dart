@@ -15,6 +15,8 @@ class Expense {
     this.note,
     this.receiptPath,
     this.origin = ExpenseOrigin.manual,
+    this.latitude,
+    this.longitude,
   });
 
   final String id;
@@ -24,9 +26,16 @@ class Expense {
   final String? merchant;
   final String? note;
 
-  /// Ruta local (mock) o ruta en el bucket `receipts` (Supabase).
+  /// Foto del recibo: ruta local (mock), ruta en Supabase Storage o URL de
+  /// Cloudinary.
   final String? receiptPath;
   final ExpenseOrigin origin;
+
+  /// Dónde se hizo el gasto (opcional). Se muestra en el mapa.
+  final double? latitude;
+  final double? longitude;
+
+  bool get hasLocation => latitude != null && longitude != null;
 
   bool get isScanned => origin == ExpenseOrigin.ocr;
 
@@ -42,6 +51,9 @@ class Expense {
     String? note,
     String? receiptPath,
     ExpenseOrigin? origin,
+    double? latitude,
+    double? longitude,
+    bool clearLocation = false,
   }) => Expense(
     id: id,
     amount: amount ?? this.amount,
@@ -51,6 +63,8 @@ class Expense {
     note: note ?? this.note,
     receiptPath: receiptPath ?? this.receiptPath,
     origin: origin ?? this.origin,
+    latitude: clearLocation ? null : latitude ?? this.latitude,
+    longitude: clearLocation ? null : longitude ?? this.longitude,
   );
 
   factory Expense.fromJson(Map<String, dynamic> json) => Expense(
@@ -63,6 +77,8 @@ class Expense {
     note: json['note'] as String?,
     receiptPath: json['receipt_path'] as String?,
     origin: json['origin'] == 'ocr' ? ExpenseOrigin.ocr : ExpenseOrigin.manual,
+    latitude: (json['latitude'] as num?)?.toDouble(),
+    longitude: (json['longitude'] as num?)?.toDouble(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -74,5 +90,7 @@ class Expense {
     'note': note,
     'receipt_path': receiptPath,
     'origin': origin.name,
+    'latitude': latitude,
+    'longitude': longitude,
   };
 }

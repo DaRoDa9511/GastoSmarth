@@ -13,6 +13,7 @@ import '../../features/dashboard/presentation/dashboard_page.dart';
 import '../../features/expenses/application/expenses_controller.dart';
 import '../../features/expenses/presentation/expense_detail_page.dart';
 import '../../features/expenses/presentation/expense_form_page.dart';
+import '../../features/expenses/presentation/expenses_map_page.dart';
 import '../../features/expenses/presentation/expenses_page.dart';
 import '../../features/profile/presentation/profile_page.dart';
 import '../../features/scan/data/scan_repository.dart';
@@ -120,6 +121,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/map',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const ExpensesMapPage(),
       ),
       GoRoute(
         path: '/categories',
