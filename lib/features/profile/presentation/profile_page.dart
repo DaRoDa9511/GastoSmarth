@@ -285,7 +285,11 @@ class ProfilePage extends ConsumerWidget {
                         label: S.of(context).expensesWord,
                         value: '${expenses.length}',
                       ),
-                      _Stat(label: S.of(context).scanned, value: '$scanned'),
+                      _Stat(
+                        label: S.of(context).scanned,
+                        value: '$scanned',
+                        onTap: () => context.push('/scanned'),
+                      ),
                       _Stat(
                         label: S.of(context).categories,
                         value: '${categories.length}',
@@ -331,6 +335,12 @@ class ProfilePage extends ConsumerWidget {
                   value: '${categories.length}',
                   onTap: () => context.push('/categories'),
                 ),
+                _Item(
+                  icon: AppIcons.receipt,
+                  title: S.of(context).scannedReceipts,
+                  value: '$scanned',
+                  onTap: () => context.push('/scanned'),
+                ),
               ],
             ),
             const SizedBox(height: 22),
@@ -369,19 +379,27 @@ class ProfilePage extends ConsumerWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
+  const _Stat({required this.label, required this.value, this.onTap});
 
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Expanded(
-    child: Column(
-      children: [
-        Text(value, style: AppTypography.money(size: 20)),
-        const SizedBox(height: 2),
-        Text(label.toUpperCase(), style: AppTypography.label()),
-      ],
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          children: [
+            Text(value, style: AppTypography.money(size: 20)),
+            const SizedBox(height: 2),
+            Text(label.toUpperCase(), style: AppTypography.label()),
+          ],
+        ),
+      ),
     ),
   );
 }

@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gastosmart/core/theme/app_icons.dart';
-import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -46,10 +45,22 @@ Future<void> showExportSheet(BuildContext context, Statement statement) {
               onTap: () async {
                 Navigator.pop(sheetContext);
                 try {
-                  final bytes = await statement.toPdf();
-                  await Printing.layoutPdf(
-                    name: '${statement.fileName}.pdf',
-                    onLayout: (_) async => bytes,
+                  // Descarga directa (web) o "Guardar / Compartir" (celular),
+                  // igual que el CSV: sin pasar por el diálogo de impresión.
+                  final name = '${statement.fileName}.pdf';
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      files: [
+                        XFile.fromData(
+                          await statement.toPdf(),
+                          name: name,
+                          mimeType: 'application/pdf',
+                        ),
+                      ],
+                      fileNameOverrides: [name],
+                      subject:
+                          'GastoSmart · ${S.current.statementTitle} · ${statement.period}',
+                    ),
                   );
                 } catch (_) {
                   showAppSnackOn(messenger, S.current.pdfFailed);

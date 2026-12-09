@@ -287,8 +287,10 @@ class S {
   );
 
   // ── Extractos ──────────────────────────────────────────────────
-  String get pdfSubtitle =>
-      _t('Para ver, imprimir o guardar', 'To view, print or save');
+  String get pdfSubtitle => _t(
+    'Se descarga para ver, guardar o imprimir',
+    'Downloads to view, save or print',
+  );
   String get csvSubtitle => _t(
     'Para abrir en Excel o Google Sheets',
     'To open in Excel or Google Sheets',
@@ -439,6 +441,26 @@ class S {
   String get signOut => _t('Cerrar sesión', 'Sign out');
   String get profile => _t('Perfil', 'Profile');
   String get scanned => _t('Escaneados', 'Scanned');
+  String get scannedReceipts => _t('Recibos escaneados', 'Scanned receipts');
+  String get scannedReceiptsHint => _t(
+    'Todos tus recibos leídos con IA, de cualquier fecha.',
+    'All your receipts read by AI, from any date.',
+  );
+  String get noScanned =>
+      _t('Aún no escaneas recibos', 'No scanned receipts yet');
+  String get noScannedBody => _t(
+    'Toca el botón naranja del centro para fotografiar un recibo.',
+    'Tap the orange button in the middle to photograph a receipt.',
+  );
+  String get photoInCloudinary =>
+      _t('Foto en Cloudinary', 'Photo in Cloudinary');
+  String get photoInStorage => _t('Foto guardada', 'Photo saved');
+  String get noPhoto => _t('Sin foto', 'No photo');
+  String get oldDate => _t('Fecha antigua', 'Old date');
+  String oldReceiptDate(String date) => _t(
+    'El recibo dice $date. Si lo pagaste hace poco, cambia la fecha; si no, el gasto quedará en ese mes.',
+    'The receipt says $date. If you paid it recently, change the date; otherwise the expense will be filed in that month.',
+  );
   String get account => _t('Cuenta', 'Account');
   String get organization => _t('Organización', 'Organization');
   String get about => _t('Acerca de', 'About');

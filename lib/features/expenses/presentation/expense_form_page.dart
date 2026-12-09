@@ -24,6 +24,7 @@ import '../../scan/data/scan_repository.dart';
 import '../../scan/presentation/scan_page.dart' show scanRepositoryProvider;
 import '../application/expenses_controller.dart';
 import '../data/expense.dart';
+import 'scanned_page.dart' show isOldReceiptDate;
 
 import 'package:gastosmart/core/l10n/strings.dart';
 
@@ -255,6 +256,30 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
               child: Text(_dateLabel(_date)),
             ),
           ),
+          if (_isScan && isOldReceiptDate(_date))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    AppIcons.warningCircleBold,
+                    size: 16,
+                    color: AppColors.tomato,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      S.of(context).oldReceiptDate(Fmt.date(_date)),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.tomato,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           const SizedBox(height: 18),
           FieldLabel(S.of(context).noteOptional),
           TextField(
