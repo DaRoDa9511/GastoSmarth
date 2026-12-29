@@ -7,6 +7,9 @@ abstract interface class ExpenseRepository {
   Future<Expense> create(Expense expense);
   Future<Expense> update(Expense expense);
   Future<void> delete(String id);
+
+  /// Borra la foto de un recibo que ya no pertenece a ningún gasto.
+  Future<void> deleteReceipt(String path);
 }
 
 class MockExpenseRepository implements ExpenseRepository {
@@ -34,6 +37,9 @@ class MockExpenseRepository implements ExpenseRepository {
     if (i >= 0) _items[i] = expense;
     return expense;
   }
+
+  @override
+  Future<void> deleteReceipt(String path) async {}
 
   @override
   Future<void> delete(String id) async {

@@ -1,15 +1,38 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
+import '../../../core/local/local_db.dart';
+import '../../../core/local/offline.dart';
+import '../../../core/supabase/supabase_client.dart';
 import '../../auth/application/auth_controller.dart';
+import '../data/cached_expense_repository.dart';
 import '../data/expense.dart';
 import '../data/expense_repository.dart';
 import '../data/supabase_expense_repository.dart';
 
 final expenseRepositoryProvider = Provider<ExpenseRepository>(
-  (ref) =>
-      Env.useMockData ? MockExpenseRepository() : SupabaseExpenseRepository(),
+  (ref) => Env.useMockData
+      ? MockExpenseRepository()
+      : CachedExpenseRepository(
+          SupabaseExpenseRepository(),
+          userId: () => supabase.auth.currentUser?.id,
+          onOffline: (offline) => Future.microtask(
+            () => ref.read(offlineProvider.notifier).set(offline),
+          ),
+        ),
 );
+
+/// Comercios más usados, calculados con SQL sobre la base local.
+final frequentMerchantsProvider = FutureProvider<List<String>>((ref) async {
+  ref.watch(expensesControllerProvider);
+  final user = ref.watch(authControllerProvider).value;
+  if (user == null || Env.useMockData) return const [];
+  try {
+    return await LocalDb.frequentMerchants(user.id);
+  } catch (_) {
+    return const [];
+  }
+});
 
 /// Todos los gastos del usuario, del más reciente al más antiguo.
 final expensesControllerProvider =
@@ -43,16 +66,34 @@ class ExpensesController extends AsyncNotifier<List<Expense>> {
 
   /// Elimina y devuelve el gasto (para poder deshacer).
   Future<Expense?> remove(String id) async {
-    final removed = _current.where((e) => e.id == id).firstOrNull;
+    final before = _current;
+    final removed = before.where((e) => e.id == id).firstOrNull;
     state = AsyncData([
-      for (final e in _current)
+      for (final e in before)
         if (e.id != id) e,
     ]);
-    await _repo.delete(id);
+    try {
+      await _repo.delete(id);
+    } catch (_) {
+      // Si la base de datos falla, el gasto vuelve a la lista.
+      state = AsyncData(before);
+      rethrow;
+    }
     return removed;
   }
 
   Future<void> restore(Expense expense) => add(expense);
+
+  /// Borra la foto de un gasto eliminado (cuando ya no se puede deshacer).
+  Future<void> purgeReceipt(Expense expense) async {
+    final path = expense.receiptPath;
+    if (path == null) return;
+    try {
+      await _repo.deleteReceipt(path);
+    } catch (_) {
+      // Una foto huérfana no afecta al usuario.
+    }
+  }
 
   List<Expense> _sorted(List<Expense> list) =>
       list..sort((a, b) => b.spentAt.compareTo(a.spentAt));

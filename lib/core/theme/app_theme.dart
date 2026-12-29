@@ -47,8 +47,10 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.card,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
         hintStyle: GoogleFonts.dmSans(color: AppColors.inkFaint),
         labelStyle: GoogleFonts.dmSans(color: AppColors.inkSoft),
         border: fieldBorder,

@@ -5,6 +5,7 @@ create table public.profiles (
   id          uuid primary key references auth.users on delete cascade,
   full_name   text,
   currency    text not null default 'COP',
+  language    text check (language in ('es', 'en')),  -- null = idioma del teléfono
   created_at  timestamptz not null default now()
 );
 
@@ -31,6 +32,8 @@ create table public.expenses (
   note          text,
   receipt_path  text,                -- ruta en el bucket 'receipts'
   origin        text not null default 'manual' check (origin in ('manual','ocr')),
+  latitude      double precision check (latitude between -90 and 90),     -- dónde fue el gasto
+  longitude     double precision check (longitude between -180 and 180),
   created_at    timestamptz not null default now()
 );
 create index expenses_user_spent_idx on public.expenses (user_id, spent_at desc);

@@ -13,6 +13,8 @@ import '../../features/dashboard/presentation/dashboard_page.dart';
 import '../../features/expenses/application/expenses_controller.dart';
 import '../../features/expenses/presentation/expense_detail_page.dart';
 import '../../features/expenses/presentation/expense_form_page.dart';
+import '../../features/expenses/presentation/expenses_map_page.dart';
+import '../../features/expenses/presentation/scanned_page.dart';
 import '../../features/expenses/presentation/expenses_page.dart';
 import '../../features/profile/presentation/profile_page.dart';
 import '../../features/scan/data/scan_repository.dart';
@@ -63,12 +65,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/expenses', builder: (_, _) => const ExpensesPage()),
+              GoRoute(
+                path: '/expenses',
+                builder: (_, _) => const ExpensesPage(),
+              ),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/assistant', builder: (_, _) => const AssistantPage()),
+              GoRoute(
+                path: '/assistant',
+                builder: (_, _) => const AssistantPage(),
+              ),
             ],
           ),
           StatefulShellBranch(
@@ -88,7 +96,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         pageBuilder: (_, state) => _slideUp(
           state,
-          ExpenseFormPage(scan: state.extra is ScanResult ? state.extra! as ScanResult : null),
+          ExpenseFormPage(
+            scan: state.extra is ScanResult ? state.extra! as ScanResult : null,
+          ),
         ),
       ),
       GoRoute(
@@ -104,12 +114,24 @@ final routerProvider = Provider<GoRouter>((ref) {
               state,
               Consumer(
                 builder: (context, ref, _) => ExpenseFormPage(
-                  initial: ref.read(expenseByIdProvider(state.pathParameters['id']!)),
+                  initial: ref.read(
+                    expenseByIdProvider(state.pathParameters['id']!),
+                  ),
                 ),
               ),
             ),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/scanned',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const ScannedPage(),
+      ),
+      GoRoute(
+        path: '/map',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const ExpensesMapPage(),
       ),
       GoRoute(
         path: '/categories',
@@ -134,8 +156,10 @@ CustomTransitionPage<void> _slideUp(GoRouterState state, Widget child) =>
           reverseCurve: Curves.easeInCubic,
         );
         return SlideTransition(
-          position: Tween(begin: const Offset(0, 1), end: Offset.zero)
-              .animate(curved),
+          position: Tween(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(curved),
           child: child,
         );
       },

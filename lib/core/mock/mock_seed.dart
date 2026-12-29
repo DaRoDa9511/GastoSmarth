@@ -7,23 +7,89 @@ import '../../features/expenses/data/expense.dart';
 /// Se reemplazan por Supabase cuando exista la conexión (ver `Env.useMockData`).
 abstract final class MockSeed {
   static const defaultCategories = <Category>[
-    Category(id: 'cat-food', name: 'Comida', iconKey: 'food', colorValue: 0xFFE2512B, isDefault: true),
-    Category(id: 'cat-transport', name: 'Transporte', iconKey: 'bus', colorValue: 0xFF3A6EA5, isDefault: true),
-    Category(id: 'cat-home', name: 'Hogar', iconKey: 'home', colorValue: 0xFF2F6B4F, isDefault: true),
-    Category(id: 'cat-fun', name: 'Ocio', iconKey: 'game', colorValue: 0xFFE0A526, isDefault: true),
-    Category(id: 'cat-health', name: 'Salud', iconKey: 'health', colorValue: 0xFFC2416B, isDefault: true),
-    Category(id: 'cat-study', name: 'Educación', iconKey: 'study', colorValue: 0xFF6B4FA0, isDefault: true),
-    Category(id: 'cat-other', name: 'Otros', iconKey: 'tag', colorValue: 0xFF8A8173, isDefault: true),
+    Category(
+      id: 'cat-food',
+      name: 'Comida',
+      iconKey: 'food',
+      colorValue: 0xFFE2512B,
+      isDefault: true,
+    ),
+    Category(
+      id: 'cat-transport',
+      name: 'Transporte',
+      iconKey: 'bus',
+      colorValue: 0xFF3A6EA5,
+      isDefault: true,
+    ),
+    Category(
+      id: 'cat-home',
+      name: 'Hogar',
+      iconKey: 'home',
+      colorValue: 0xFF2F6B4F,
+      isDefault: true,
+    ),
+    Category(
+      id: 'cat-fun',
+      name: 'Ocio',
+      iconKey: 'game',
+      colorValue: 0xFFE0A526,
+      isDefault: true,
+    ),
+    Category(
+      id: 'cat-health',
+      name: 'Salud',
+      iconKey: 'health',
+      colorValue: 0xFFC2416B,
+      isDefault: true,
+    ),
+    Category(
+      id: 'cat-study',
+      name: 'Educación',
+      iconKey: 'study',
+      colorValue: 0xFF6B4FA0,
+      isDefault: true,
+    ),
+    Category(
+      id: 'cat-other',
+      name: 'Otros',
+      iconKey: 'tag',
+      colorValue: 0xFF8A8173,
+      isDefault: true,
+    ),
   ];
 
   static const _merchants = <String, List<String>>{
-    'cat-food': ['D1', 'Éxito', 'Frisby', 'Panadería La Espiga', 'Juan Valdez', 'Crepes & Waffles', 'Rappi'],
+    'cat-food': [
+      'D1',
+      'Éxito',
+      'Frisby',
+      'Panadería La Espiga',
+      'Juan Valdez',
+      'Crepes & Waffles',
+      'Rappi',
+    ],
     'cat-transport': ['TransMilenio', 'Uber', 'Terpel', 'DiDi', 'Parqueadero'],
-    'cat-home': ['Enel', 'Claro Hogar', 'Homecenter', 'Acueducto', 'Gas Natural'],
+    'cat-home': [
+      'Enel',
+      'Claro Hogar',
+      'Homecenter',
+      'Acueducto',
+      'Gas Natural',
+    ],
     'cat-fun': ['Cine Colombia', 'Spotify', 'Netflix', 'Bar El Mono', 'Steam'],
     'cat-health': ['Farmatodo', 'Cruz Verde', 'Colsanitas', 'Bodytech'],
-    'cat-study': ['Librería Nacional', 'Platzi', 'Fotocopias U', 'Papelería Panamericana'],
-    'cat-other': ['Falabella', 'Mercado Libre', 'Barbería', 'Regalo cumpleaños'],
+    'cat-study': [
+      'Librería Nacional',
+      'Platzi',
+      'Fotocopias U',
+      'Papelería Panamericana',
+    ],
+    'cat-other': [
+      'Falabella',
+      'Mercado Libre',
+      'Barbería',
+      'Regalo cumpleaños',
+    ],
   };
 
   /// [min, max] en pesos y frecuencia relativa por categoría.
@@ -63,7 +129,9 @@ abstract final class MockSeed {
             spentAt: day.add(Duration(hours: 8 + rnd.nextInt(13))),
             categoryId: cat,
             merchant: merchants[rnd.nextInt(merchants.length)],
-            origin: rnd.nextInt(10) < 3 ? ExpenseOrigin.ocr : ExpenseOrigin.manual,
+            origin: rnd.nextInt(10) < 3
+                ? ExpenseOrigin.ocr
+                : ExpenseOrigin.manual,
           ),
         );
       }

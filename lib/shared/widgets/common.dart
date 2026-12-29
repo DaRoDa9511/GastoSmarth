@@ -36,9 +36,9 @@ class SectionHeader extends StatelessWidget {
                     Text(
                       actionLabel!,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.inkSoft,
-                          ),
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.inkSoft,
+                      ),
                     ),
                     const SizedBox(width: 4),
                     const Icon(
@@ -100,9 +100,7 @@ class EmptyState extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
+              style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: AppColors.inkSoft),
             ),
             if (actionLabel != null) ...[
@@ -156,9 +154,7 @@ class MonthSwitcher extends StatelessWidget {
             child: Text(
               '${Fmt.monthName(month)} ${month.year}',
               textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
+              style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
@@ -174,18 +170,18 @@ class MonthSwitcher extends StatelessWidget {
   }
 
   Widget _arrow(IconData icon, VoidCallback? onTap) => InkResponse(
-        onTap: onTap,
-        radius: 20,
-        child: SizedBox(
-          width: 36,
-          height: 40,
-          child: Icon(
-            icon,
-            size: 14,
-            color: onTap == null ? AppColors.line : AppColors.ink,
-          ),
-        ),
-      );
+    onTap: onTap,
+    radius: 20,
+    child: SizedBox(
+      width: 36,
+      height: 40,
+      child: Icon(
+        icon,
+        size: 14,
+        color: onTap == null ? AppColors.line : AppColors.ink,
+      ),
+    ),
+  );
 }
 
 /// Envoltorio que encoge levemente al tocar (sensación táctil).
@@ -226,26 +222,48 @@ class FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8, left: 2),
-        child: Text(text.toUpperCase(), style: AppTypography.label()),
-      );
+    padding: const EdgeInsets.only(bottom: 8, left: 2),
+    child: Text(text.toUpperCase(), style: AppTypography.label()),
+  );
 }
 
 /// Muestra un SnackBar con el estilo de la app.
-void showAppSnack(
+ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnack(
   BuildContext context,
   String message, {
   String? actionLabel,
   VoidCallback? onAction,
 }) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(message),
-        action: actionLabel == null
-            ? null
-            : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
-      ),
-    );
+  return showAppSnackOn(
+    ScaffoldMessenger.of(context),
+    message,
+    actionLabel: actionLabel,
+    onAction: onAction,
+  );
+}
+
+/// Igual que [showAppSnack], con un messenger ya obtenido (útil después de
+/// cerrar una pantalla).
+///
+/// El aviso flota por encima de la barra inferior: con `extendBody` el
+/// Scaffold de las pestañas no la descuenta y el aviso quedaría encima de ella.
+ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackOn(
+  ScaffoldMessengerState messenger,
+  String message, {
+  String? actionLabel,
+  VoidCallback? onAction,
+}) {
+  messenger.hideCurrentSnackBar();
+  return messenger.showSnackBar(
+    SnackBar(
+      content: Text(message),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+      // Con acción (Deshacer) Flutter lo deja fijo por defecto; se cierra solo.
+      persist: false,
+      duration: Duration(seconds: actionLabel == null ? 3 : 5),
+      action: actionLabel == null
+          ? null
+          : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
+    ),
+  );
 }

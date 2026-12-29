@@ -16,6 +16,8 @@ import '../../expenses/presentation/widgets/expense_tile.dart';
 import '../application/insights.dart';
 import 'widgets/charts.dart';
 
+import 'package:gastosmart/core/l10n/strings.dart';
+
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
 
@@ -71,16 +73,15 @@ class DashboardPage extends ConsumerWidget {
                   SliverToBoxAdapter(
                     child: EmptyState(
                       icon: AppIcons.receipt,
-                      title: 'Sin gastos este mes',
-                      message:
-                          'Escanea un recibo o agrega un gasto para ver tu resumen.',
-                      actionLabel: 'Agregar gasto',
+                      title: S.of(context).noExpensesMonth,
+                      message: S.of(context).noExpensesMonthBody,
+                      actionLabel: S.of(context).addExpense,
                       onAction: () => context.push('/expense/new'),
                     ),
                   )
                 else ...[
                   _section(
-                    title: '¿En qué se fue?',
+                    title: S.of(context).whereItWent,
                     child: _Card(
                       child: CategoryDonut(
                         items: summary.byCategory,
@@ -97,7 +98,7 @@ class DashboardPage extends ConsumerWidget {
                     ),
                   ),
                   _section(
-                    title: 'Últimos 6 meses',
+                    title: S.of(context).last6Months,
                     child: _Card(
                       padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
                       child: MonthlyBars(
@@ -109,8 +110,8 @@ class DashboardPage extends ConsumerWidget {
                     ),
                   ),
                   _section(
-                    title: 'Recientes',
-                    action: 'Ver todos',
+                    title: S.of(context).recent,
+                    action: S.of(context).seeAll,
                     onAction: () => context.go('/expenses'),
                     child: _Card(
                       padding: const EdgeInsets.symmetric(
@@ -146,24 +147,23 @@ class DashboardPage extends ConsumerWidget {
     String? action,
     VoidCallback? onAction,
     required Widget child,
-  }) =>
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
-        sliver: SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (title != null)
-                SectionHeader(
-                  title: title,
-                  actionLabel: action,
-                  onAction: onAction,
-                ),
-              child,
-            ],
-          ),
-        ),
-      );
+  }) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+    sliver: SliverToBoxAdapter(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null)
+            SectionHeader(
+              title: title,
+              actionLabel: action,
+              onAction: onAction,
+            ),
+          child,
+        ],
+      ),
+    ),
+  );
 }
 
 class _Header extends StatelessWidget {
@@ -185,7 +185,10 @@ class _Header extends StatelessWidget {
                 style: AppTypography.label(),
               ),
               const SizedBox(height: 4),
-              Text('Hola, $name', style: AppTypography.display(size: 30)),
+              Text(
+                S.of(context).hello(name),
+                style: AppTypography.display(size: 30),
+              ),
             ],
           ),
         ),
@@ -213,14 +216,14 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AppColors.line.withValues(alpha: 0.7)),
-        ),
-        child: child,
-      );
+    padding: padding,
+    decoration: BoxDecoration(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: AppColors.line.withValues(alpha: 0.7)),
+    ),
+    child: child,
+  );
 }
 
 /// Total del mes con forma de recibo.
@@ -244,7 +247,9 @@ class _TotalReceipt extends StatelessWidget {
           Row(
             children: [
               Text(
-                'TOTAL DE ${Fmt.monthName(summary.month).toUpperCase()}',
+                S
+                    .of(context)
+                    .totalOf(Fmt.monthName(summary.month).toUpperCase()),
                 style: AppTypography.label(),
               ),
               const Spacer(),
@@ -271,11 +276,14 @@ class _TotalReceipt extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _Stat(label: 'Gastos', value: '${summary.count}'),
+                child: _Stat(
+                  label: S.of(context).expensesWord,
+                  value: '${summary.count}',
+                ),
               ),
               Expanded(
                 child: _Stat(
-                  label: 'Promedio / día',
+                  label: S.of(context).perDay,
                   value: Fmt.money(summary.dailyAverage, currency: currency),
                 ),
               ),
@@ -373,13 +381,13 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label.toUpperCase(), style: AppTypography.label()),
-          const SizedBox(height: 4),
-          Text(value, style: AppTypography.money(size: 17)),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label.toUpperCase(), style: AppTypography.label()),
+      const SizedBox(height: 4),
+      Text(value, style: AppTypography.money(size: 17)),
+    ],
+  );
 }
 
 /// Invitación a usar el asistente con preguntas rápidas.
@@ -387,12 +395,6 @@ class _AssistantTeaser extends StatelessWidget {
   const _AssistantTeaser({required this.onAsk});
 
   final ValueChanged<String> onAsk;
-
-  static const _questions = [
-    '¿En qué gasto más?',
-    '¿Cómo voy vs el mes pasado?',
-    '¿Mi gasto más grande?',
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -414,17 +416,15 @@ class _AssistantTeaser extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                'Pregúntale a tu asistente',
+                S.of(context).askYourAssistant,
                 style: AppTypography.title(size: 17, color: AppColors.paper),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            'Responde con tus gastos reales, sin hojas de cálculo.',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
+            S.of(context).assistantPromo,
+            style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: AppColors.inkFaint),
           ),
           const SizedBox(height: 14),
@@ -432,7 +432,7 @@ class _AssistantTeaser extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final q in _questions)
+              for (final q in S.of(context).dashboardQuestions)
                 Pressable(
                   onTap: () => onAsk(q),
                   child: Container(
@@ -446,9 +446,7 @@ class _AssistantTeaser extends StatelessWidget {
                     ),
                     child: Text(
                       q,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
+                      style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: AppColors.paper),
                     ),
                   ),

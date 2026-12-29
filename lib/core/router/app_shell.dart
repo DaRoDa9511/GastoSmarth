@@ -1,15 +1,19 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gastosmart/core/theme/app_icons.dart';
 
+import '../local/offline.dart';
 import '../theme/app_colors.dart';
+
+import 'package:gastosmart/core/l10n/strings.dart';
 
 /// Espacio inferior que deben dejar las pantallas para no quedar bajo la barra.
 const kNavClearance = 112.0;
 
 /// Contenedor de las pestañas principales con barra flotante tipo "ticket".
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
@@ -20,12 +24,26 @@ class AppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final offline = ref.watch(offlineProvider);
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       extendBody: true,
       resizeToAvoidBottomInset: false,
-      body: shell,
+      body: offline
+          ? Column(
+              children: [
+                const _OfflineBanner(),
+                Expanded(
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: shell,
+                  ),
+                ),
+              ],
+            )
+          : shell,
       bottomNavigationBar: keyboardOpen
           ? null
           : _NavBar(current: shell.currentIndex, onSelect: _goTo),
@@ -67,11 +85,31 @@ class _NavBar extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    _item(0, AppIcons.house, AppIcons.houseBold, 'Inicio'),
-                    _item(1, AppIcons.receipt, AppIcons.receiptBold, 'Gastos'),
+                    _item(
+                      0,
+                      AppIcons.house,
+                      AppIcons.houseBold,
+                      S.of(context).navHome,
+                    ),
+                    _item(
+                      1,
+                      AppIcons.receipt,
+                      AppIcons.receiptBold,
+                      S.of(context).navExpenses,
+                    ),
                     const SizedBox(width: 76),
-                    _item(2, AppIcons.sparkle, AppIcons.sparkleBold, 'Asistente'),
-                    _item(3, AppIcons.user, AppIcons.userBold, 'Perfil'),
+                    _item(
+                      2,
+                      AppIcons.sparkle,
+                      AppIcons.sparkleBold,
+                      S.of(context).navAssistant,
+                    ),
+                    _item(
+                      3,
+                      AppIcons.user,
+                      AppIcons.userBold,
+                      S.of(context).navProfile,
+                    ),
                   ],
                 ),
               ),
@@ -130,7 +168,7 @@ class _ScanButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Escanear recibo',
+      label: S.of(context).scanReceipt,
       child: GestureDetector(
         onTap: () {
           HapticFeedback.mediumImpact();
@@ -151,10 +189,36 @@ class _ScanButton extends StatelessWidget {
               ),
             ],
           ),
-          child: const Icon(
-            AppIcons.scanBold,
-            color: AppColors.card,
-            size: 26,
+          child: const Icon(AppIcons.scanBold, color: AppColors.card, size: 26),
+        ),
+      ),
+    );
+  }
+}
+
+/// Aviso de que los datos vienen de la base local (SQLite).
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.mustardSoft,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              const Icon(AppIcons.wifiOff, size: 16, color: AppColors.ink),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  S.of(context).offlineBanner,
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.ink),
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -1,4 +1,6 @@
+import '../../../core/supabase/db_tables.dart';
 import '../../../core/supabase/supabase_client.dart';
+import '../../../shared/widgets/receipt_image.dart';
 import 'expense.dart';
 import 'expense_repository.dart';
 
@@ -7,7 +9,7 @@ import 'expense_repository.dart';
 /// `user_id` lo pone la base de datos (`default auth.uid()`) y las reglas
 /// RLS impiden ver o tocar gastos de otro usuario.
 class SupabaseExpenseRepository implements ExpenseRepository {
-  static const _table = 'expenses';
+  static const _table = Db.expenses;
 
   @override
   Future<List<Expense>> fetchAll() async {
@@ -43,4 +45,10 @@ class SupabaseExpenseRepository implements ExpenseRepository {
 
   @override
   Future<void> delete(String id) => supabase.from(_table).delete().eq('id', id);
+
+  @override
+  Future<void> deleteReceipt(String path) async {
+    if (!ReceiptImage.isStoragePath(path)) return;
+    await supabase.storage.from(Db.receiptsBucket).remove([path]);
+  }
 }

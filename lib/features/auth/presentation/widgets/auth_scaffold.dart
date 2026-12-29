@@ -5,6 +5,8 @@ import 'package:gastosmart/core/theme/app_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 
+import 'package:gastosmart/core/l10n/strings.dart';
+
 /// Estructura común de Login y Registro.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
@@ -39,9 +41,7 @@ class AuthScaffold extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               subtitle,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyLarge
+              style: Theme.of(context).textTheme.bodyLarge
                   ?.copyWith(color: AppColors.inkSoft),
             ),
             const SizedBox(height: 32),
@@ -60,13 +60,13 @@ class PasswordField extends StatefulWidget {
   const PasswordField({
     super.key,
     required this.controller,
-    this.hint = 'Contraseña',
+    this.hint,
     this.validator,
     this.onSubmitted,
   });
 
   final TextEditingController controller;
-  final String hint;
+  final String? hint;
   final FormFieldValidator<String>? validator;
   final ValueChanged<String>? onSubmitted;
 
@@ -87,14 +87,11 @@ class _PasswordFieldState extends State<PasswordField> {
       textInputAction: TextInputAction.done,
       autofillHints: const [AutofillHints.password],
       decoration: InputDecoration(
-        hintText: widget.hint,
+        hintText: widget.hint ?? S.of(context).password,
         prefixIcon: const Icon(AppIcons.lockSimple, size: 20),
         suffixIcon: IconButton(
-          tooltip: _hidden ? 'Mostrar' : 'Ocultar',
-          icon: Icon(
-            _hidden ? AppIcons.eye : AppIcons.eyeSlash,
-            size: 20,
-          ),
+          tooltip: _hidden ? S.of(context).show : S.of(context).hide,
+          icon: Icon(_hidden ? AppIcons.eye : AppIcons.eyeSlash, size: 20),
           onPressed: () => setState(() => _hidden = !_hidden),
         ),
       ),
@@ -104,9 +101,12 @@ class _PasswordFieldState extends State<PasswordField> {
 
 /// Mensaje de error del formulario.
 class AuthErrorBanner extends StatelessWidget {
-  const AuthErrorBanner(this.message, {super.key});
+  const AuthErrorBanner(this.message, {super.key, this.info = false});
 
   final String message;
+
+  /// Aviso informativo (verde) en vez de error.
+  final bool info;
 
   @override
   Widget build(BuildContext context) {
@@ -114,14 +114,14 @@ class AuthErrorBanner extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.tomatoSoft,
+        color: info ? AppColors.mossSoft : AppColors.tomatoSoft,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const Icon(
-            AppIcons.warningCircleBold,
-            color: AppColors.tomato,
+          Icon(
+            info ? AppIcons.envelopeSimple : AppIcons.warningCircleBold,
+            color: info ? AppColors.moss : AppColors.tomato,
             size: 20,
           ),
           const SizedBox(width: 10),
@@ -168,14 +168,14 @@ class LoadingButton extends StatelessWidget {
 
 String? validateEmail(String? v) {
   final value = v?.trim() ?? '';
-  if (value.isEmpty) return 'Escribe tu correo';
+  if (value.isEmpty) return S.current.writeEmail;
   if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value)) {
-    return 'Ese correo no parece válido';
+    return S.current.emailInvalid;
   }
   return null;
 }
 
 String? validatePassword(String? v) {
-  if ((v ?? '').length < 6) return 'Mínimo 6 caracteres';
+  if ((v ?? '').length < 6) return S.current.minPassword;
   return null;
 }
